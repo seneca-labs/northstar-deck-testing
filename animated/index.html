@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>northstar deck</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #fit { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; overflow: hidden; background: #000; transform-origin: 50% 50%; }
+  .slide { position: absolute; inset: 0; opacity: 0; }
+  .slide.far { display: none; }
+  .abs { position: absolute; }
+  img { display: block; -webkit-user-drag: none; user-select: none; }
+  img.full { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+  video { position: absolute; object-fit: cover; opacity: 0; transition: opacity .7s ease; }
+  video.ready { opacity: 1; }
+  .fade { opacity: 0; transition: opacity .9s ease; }
+  .fade.show { opacity: 1; }
+  .layer { opacity: 0; transform-origin: 0 0; }
+  .layer > img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .part > img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  html { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .screen { overflow: hidden; isolation: isolate; }
+  .lid { box-sizing: border-box; border: 10px solid #FFFFFF4D; border-radius: 22px 22px 6px 6px; }
+  .base { background: #FFFFFF4D; border-radius: 3px 3px 16px 16px; }
+  .floor { background: #00000080; border-radius: 50%; filter: blur(9.33px); }
+  .outline { box-sizing: border-box; border: 10px solid #FFFFFF4D; }
+  #count { position: fixed; right: 18px; bottom: 14px; font: 500 12px/1 -apple-system, "Inter", sans-serif; color: #fff; opacity: 0; transition: opacity .5s ease; letter-spacing: .04em; pointer-events: none; }
+  #count.show { opacity: .45; }
+</style>
+</head>
+<body>
+<script src="boards.js"></script>
+<div id="fit"></div>
+<div id="count"></div>
+<script>
+const F = document.getElementById('fit');
+const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cls) e.className = cls; if (parent) parent.appendChild(e); return e; };
+const box = (e, x, y, w, h, r) => { Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); if (r != null) e.style.borderRadius = typeof r === 'number' ? r + 'px' : r; return e; };
+const IMG = "webp";
+const PK = window.PK || {};
+const U = p => { p = p.replace(/\.png$/, '.' + IMG); return PK[p] || p; };
+const pic = (parent, src, cls) => { const i = el('img', cls || '', parent); i.decoding = 'async'; i.src = U(src); return i; };
+const B = window.BOARDS || {};
+
+function vid(parent, name, x, y, w, h, r, style) {
+  const v = el('video', '', parent);
+  v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.preload = IMG === 'webp' ? 'metadata' : 'auto';
+  v.src = 'vid/' + name + '.mp4';
+  box(v, x, y, w, h, r);
+  if (style) Object.assign(v.style, style);
+  v.addEventListener('playing', () => v.classList.add('ready'));
+  return v;
+}
+function play(v, from) { try { if (from != null) v.currentTime = from; } catch (e) {} const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+
+// a clipped area that holds board images scaled to cover it
+function screen(parent, x, y, w, h, r) { const s = el('div', 'abs screen', parent); box(s, x, y, w, h, r); s._w = w; s._h = h; return s; }
+function layer(scr, name) {
+  const info = B[name] || { w: 1920, h: 1080, flat: true, comps: [] };
+  const bw = info.w, bh = info.h;
+  const L = el('div', 'abs layer', scr);
+  const s = Math.max(scr._w / bw, scr._h / bh);
+  box(L, (scr._w - bw * s) / 2, (scr._h - bh * s) / 2, bw, bh);
+  L.style.transform = 'scale(' + s + ')';
+  L._parts = []; L._name = name;
+  if (info.flat) { pic(L, 'boards/' + name + '.png'); return L; }
+  const dir = 'b/' + name + '/', unit = bh > 1500 ? 2 : 1;
+  pic(L, dir + 'sky.png');
+  const add = (o, rise, delay) => {
+    const d = el('div', 'abs part', L); box(d, o.x, o.y, o.w, o.h);
+    const p = { el: d, rise: rise, delay: delay, h: o.h };
+    if (o.empty && o.bands && o.bands.length) {
+      pic(d, dir + o.empty); p.full = pic(d, dir + o.src);
+      const ms = b => Math.max(110, Math.min(420, (b[1] - b[0]) / unit * 2.2));
+      const total = o.bands.reduce((a, b) => a + ms(b) + 70, 0), k = Math.min(1, 2600 / total);
+      let t = 0; p.segs = o.bands.map(b => { const dur = ms(b) * k, sg = { t0: t, t1: t + dur, y0: b[0], y1: b[1] }; t += dur + 70 * k; return sg; });
+      p.end = t;
+    } else pic(d, dir + o.src);
+    L._parts.push(p);
+  };
+  if (info.chrome) add(info.chrome, false, 0);
+  info.comps.forEach((c, i) => add(c, true, 120 + i * 130));
+  if (info.shadow) add(info.shadow, false, 380);
+  return L;
+}
+// the parts of a board rise into place, then the content inside each panel fills in from the top
+const active = new Set();
+function playIn(L) {
+  if (!L._parts || !L._parts.length) return;
+  L._parts.forEach(p => {
+    p.el.style.transition = 'none'; p.el.style.opacity = 0; p.el.style.transform = p.rise ? 'translateY(18px)' : 'none';
+    if (p.full) { p.full.style.clipPath = 'inset(0 0 100% 0)'; p._y = 0; }
+  });
+  void L.offsetWidth;
+  L._parts.forEach(p => {
+    p.el.style.transition = 'opacity .7s ease ' + p.delay + 'ms, transform .9s cubic-bezier(.2,.7,.2,1) ' + p.delay + 'ms';
+    p.el.style.opacity = 1; p.el.style.transform = 'none';
+  });
+  L._t0 = performance.now(); active.add(L);
+}
+(function tick() {
+  const now = performance.now();
+  active.forEach(L => {
+    let done = true; const tt = now - L._t0;
+    L._parts.forEach(p => {
+      if (!p.segs) return;
+      const u = tt - p.delay - 480; let y = 0;
+      if (u >= p.end) y = p.h;
+      else { done = false; for (const s of p.segs) { if (u >= s.t1) y = s.y1; else { if (u >= s.t0) y = s.y0 + (s.y1 - s.y0) * (u - s.t0) / (s.t1 - s.t0); break; } } }
+      if (y !== p._y) { p._y = y; p.full.style.clipPath = y >= p.h ? 'none' : 'inset(0 0 ' + (p.h - y) + 'px 0)'; }
+    });
+    if (done) active.delete(L);
+  });
+  requestAnimationFrame(tick);
+})();
+// bring layer k in over whatever is showing, so the baked slide never peeks through
+function xfade(layers, k, instant, still) {
+  layers.forEach((L, j) => {
+    clearTimeout(L._t);
+    if (j === k) {
+      L.style.zIndex = 2;
+      L.style.transition = instant ? 'none' : 'opacity .9s ease';
+      L.style.opacity = 1;
+      if (!still) playIn(L);
+    } else if (L._cur) {
+      L.style.zIndex = 1;
+      L._t = setTimeout(() => { L.style.transition = 'none'; L.style.opacity = 0; }, instant ? 0 : 950);
+    } else if (instant) { L.style.transition = 'none'; L.style.opacity = 0; }
+    L._cur = (j === k);
+  });
+}
+function cycler(layers, dwell, onShow) {
+  let i = 0, t = null;
+  const show = (k, instant) => { xfade(layers, k, instant); if (onShow) onShow(k); };
+  const step = () => { t = setTimeout(() => { i = (i + 1) % layers.length; show(i); step(); }, (Array.isArray(dwell) ? dwell[i] : dwell) * 1000); };
+  return { start() { clearTimeout(t); i = 0; show(0, true); step(); }, stop() { clearTimeout(t); } };
+}
+function laptop(parent, x, y, scale) {
+  const g = el('div', 'abs fade', parent); box(g, x, y, 1170, 760); g.style.transformOrigin = '0 0'; g.style.transform = 'scale(' + scale + ')';
+  box(el('div', 'abs lid', g), 61, 0, 1037, 588);
+  box(el('div', 'abs base', g), 0, 595, 1170, 16);
+  box(el('div', 'abs floor', g), 0, 734, 1142, 20);
+  g.scr = screen(g, 77, 13, 1003, 559, 6);
+  return g;
+}
+function phone(parent, x, y, sw, sh) {
+  const g = el('div', 'abs', parent); box(g, x, y, sw + 32, sh + 32);
+  box(el('div', 'abs outline', g), 0, 0, sw + 32, sh + 32, 46 * sw / 266);
+  box(el('div', 'abs floor', g), 0, sh + 32 + 36, sw + 32, 20);
+  g.scr = screen(g, 16, 16, sw, sh, 30 * sw / 266);
+  return g;
+}
+function skyPatch(parent, x, y, w, h) {
+  const p = el('div', 'abs fade', parent); box(p, x, y, w, h);
+  p.style.background = 'url(' + U('slides/night_sky.png') + ') 0 ' + (-y) + 'px / ' + w + 'px 1080px no-repeat';
+  return p;
+}
+function looper(fn) { let id = 0; const run = () => { fn(); id = requestAnimationFrame(run); }; return { start() { cancelAnimationFrame(id); run(); }, stop() { cancelAnimationFrame(id); } }; }
+
+const slides = [];
+function slide(img) {
+  const s = el('div', 'slide far', F);
+  if (img) pic(s, 'slides/' + img + '.png', 'full');
+  const o = { el: s, vids: [], enter: [], leave: [] };
+  slides.push(o);
+  return o;
+}
+function media(o, name, x, y, w, h, r, style) { const v = vid(o.el, name, x, y, w, h, r, style); o.vids.push(v); return v; }
+
+// 1 title
+slide('01');
+
+// 2 to 4, our origin
+{ const o = slide('02'); media(o, 'douglass', 156, 397, 450, 450, 20, { filter: 'saturate(113%)' }); }
+{ const o = slide('03'); media(o, 'kid', 733, 397, 450, 450, 20, { filter: 'saturate(127%)' }); }
+{ const o = slide('04'); media(o, 'grandma', 1311, 397, 450, 450, 20, { filter: 'saturate(125%)' }); }
+
+// 5 our philosophy
+{ const o = slide('05'); media(o, 'family', 755, 186, 1033, 658, 25);
+  const cam = pic(o.el, 'slides/05_cam.png', 'abs'); box(cam, 651, 737, 214, 214, 32); }
+
+// 6 and 7, the problem, with rain between the sky and the content
+function rainSlide(n) {
+  const o = slide(null);
+  pic(o.el, 'slides/' + n + '_sky.png', 'full');
+  const c = el('canvas', 'abs', o.el); c.width = 1920; c.height = 820; box(c, 0, 0, 1920, 820);
+  pic(o.el, 'slides/' + n + '_content.png', 'full');
+  const g = c.getContext('2d'); g.lineCap = 'round'; g.lineWidth = 2; g.strokeStyle = '#fff';
+  const A = 24 * Math.PI / 180, sx = -Math.sin(A), sy = Math.cos(A);
+  const drops = Array.from({ length: 120 }, () => ({ x: Math.random() * 2400, y: Math.random() * 820, len: 11 + Math.random() * 13, v: 620 + Math.random() * 380, a: 0.04 + Math.random() * 0.15 }));
+  let last = 0;
+  const loop = looper(() => {
+    const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
+    g.clearRect(0, 0, 1920, 820);
+    for (const d of drops) {
+      d.x += sx * d.v * dt; d.y += sy * d.v * dt;
+      if (d.y > 830) { d.y = -30; d.x = Math.random() * 2400; }
+      g.globalAlpha = d.a * Math.max(0, 1 - d.y / 800);
+      g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(d.x + sx * d.len, d.y + sy * d.len); g.stroke();
+    }
+  });
+  o.enter.push(() => { last = performance.now(); loop.start(); });
+  o.leave.push(() => loop.stop());
+}
+rainSlide('06'); rainSlide('07');
+
+// 8 northstar is a space designed for the journey
+{ const o = slide('08');
+  const man = media(o, 'man', 138, 405, 400, 408, 25);
+  const xs = [678, 1068, 1467];
+  const phones = xs.map((x, i) => { const s = screen(o.el, x, 330, 266, 579, 30); const L = [layer(s, 'w' + (i + 1)), layer(s, 'c' + (i + 1))]; xfade(L, 0, true, true); return L; });
+  const patch = skyPatch(o.el, 610, 286, 1310, 794);
+  const lap = laptop(o.el, 710, 318, 0.86);
+  const job = ['j1', 'j2', 'j3'].map(n => layer(lap.scr, n)); xfade(job, 0, true, true);
+  const pad = el('div', 'abs fade', o.el); box(pad, 817, 322, 792, 700);
+  box(el('div', 'abs outline', pad), 0, 0, 792, 602, 36);
+  box(el('div', 'abs floor', pad), 40, 650, 712, 20);
+  pad.scr = screen(pad, 16, 16, 760, 570, 22);
+  const film = ['m1', 'm2', 'm3'].map(n => layer(pad.scr, n)); xfade(film, 0, true, true);
+  let key = '', lastSeg = -1;
+  const loop = looper(() => {
+    const t = (man.currentTime || 0) % 36, seg = Math.min(3, Math.floor(t / 9)), u = t - seg * 9;
+    const ph = [0, 1, 2].map(i => ((seg === 1 && u >= 0.25 + 0.35 * i) || seg === 2) ? 1 : 0);
+    const idx = Math.min(2, Math.floor(u / 3));
+    const k = seg + '|' + ph.join('') + '|' + idx;
+    if (k === key) return; key = k;
+    if (seg !== lastSeg) {
+      lastSeg = seg;
+      if (seg === 0) { phones.forEach(L => { xfade(L, 0, true, true); playIn(L[0]); }); xfade(job, 0, true, true); xfade(film, 0, true, true); }
+      if (seg === 2) xfade(job, 0, true);
+      if (seg === 3) xfade(film, 0, true);
+    }
+    ph.forEach((q, i) => { if (!phones[i][q]._cur) xfade(phones[i], q, seg !== 1, seg !== 1); });
+    patch.classList.toggle('show', seg >= 2);
+    lap.classList.toggle('show', seg === 2);
+    pad.classList.toggle('show', seg === 3);
+    if (seg === 2 && !job[idx]._cur) xfade(job, idx);
+    if (seg === 3 && !film[idx]._cur) xfade(film, idx);
+  });
+  o.enter.push(() => { key = ''; lastSeg = -1; loop.start(); });
+  o.leave.push(() => loop.stop());
+}
+
+// laptop slides whose screen moves through boards
+function laptopSlide(img, x, y, names, dwell) {
+  const o = slide(img);
+  const s = screen(o.el, x, y, 1003, 559, 6);
+  const L = names.map(n => layer(s, n)); xfade(L, 0, true, true);
+  const c = cycler(L, dwell);
+  o.enter.push(() => c.start()); o.leave.push(() => c.stop());
+  o.scr = s; o.layers = L;
+  return o;
+}
+laptopSlide('09', 753, 227, ['s5a', 's5b', 's5c', 's5d', 's5e'], 4.8);
+laptopSlide('10', 733, 220, ['s51a', 's51b', 's51c'], 5);
+laptopSlide('11', 738, 214, ['s52a', 's52b', 's52c', 's52d'], 4.8);
+
+// 12 spaces, from the apartment hunt to the room to the spaces they share
+{ const o = slide('12');
+  const s = screen(o.el, 737, 247, 1003, 559, 6);
+  const L = ['s53a', 's53b'].map(n => layer(s, n)); xfade(L, 0, true, true);
+  const patch = skyPatch(o.el, 640, 216, 1280, 864);
+  const g = el('div', 'abs fade', o.el); box(g, 0, 0, 1920, 1080);
+  const PL = ['s53p1', 's53p2', 's53p3', 's53p4'].map((n, i) => { const ph = phone(g, 669 + i * 292, 262, 232, 504); const l = layer(ph.scr, n); xfade([l], 0, true, true); return l; });
+  let t = [];
+  const run = () => {
+    t.forEach(clearTimeout); t = [];
+    patch.classList.remove('show'); g.classList.remove('show'); xfade(L, 0, true);
+    t.push(setTimeout(() => xfade(L, 1), 5200));
+    t.push(setTimeout(() => { patch.classList.add('show'); g.classList.add('show'); PL.forEach((l, i) => setTimeout(() => playIn(l), i * 160)); }, 10400));
+    t.push(setTimeout(run, 17200));
+  };
+  o.enter.push(run); o.leave.push(() => t.forEach(clearTimeout));
+}
+
+// 13 putting it to the test, the agency work
+{ const o = slide('13');
+  const s = screen(o.el, 452, 362, 1003, 559, 6);
+  const L = ['s8a', 's8b', 's8c'].map(n => layer(s, n)); xfade(L, 0, true, true);
+  // usm: the assembly plays in the viewer, zoomed a little from the top
+  const uc = el('div', 'abs', L[0]); box(uc, 633, 214, 676, 676); uc.style.overflow = 'hidden';
+  const usm = vid(uc, 'usm', 0, 0, 676, 676, 0, { transform: 'scale(1.1)', transformOrigin: '50% 0' });
+  // jordan: the film plays in the card and the side row follows it slide by slide
+  const jordan = vid(L[1], 'jordan', 519, 146, 1173, 665, 8);
+  const cuts = [0, 3.47, 7.53, 10.67, 13.73, 17.83, 32.07, 37.2, 42.2, 51.43, 53.13];
+  const cover = el('div', 'abs', L[1]); box(cover, 266, 287, 186, 500);
+  cover.style.background = 'url(' + U('b/s8b/sky.png') + ') 0 -287px / 186px 1080px no-repeat';
+  const view = el('div', 'abs', L[1]); box(view, 266, 287, 186, 500); view.style.overflow = 'hidden';
+  view.style.webkitMaskImage = view.style.maskImage = 'linear-gradient(#000 76%, transparent 100%)';
+  const strip = el('div', 'abs', view); box(strip, 0, 0, 186, 104 * cuts.length); strip.style.transition = 'transform .6s cubic-bezier(.2,.7,.2,1)';
+  const thumbs = cuts.map((c, i) => { const d = el('div', 'abs', strip); box(d, 15, 8 + i * 104, 156, 88, 8); d.style.overflow = 'hidden'; d.style.background = '#fff'; d.style.transition = 'box-shadow .3s ease';
+    const im = el('img', '', d); im.src = U('jordan/' + i + '.jpg'); Object.assign(im.style, { width: '100%', height: '100%', objectFit: 'cover' }); return d; });
+  let at = -1;
+  const sync = looper(() => {
+    const ct = jordan.currentTime || 0; let k = 0; for (let i = 0; i < cuts.length; i++) if (ct >= cuts[i]) k = i;
+    if (k === at) return; at = k;
+    thumbs.forEach((d, i) => { d.style.boxShadow = i === k ? '0 0 0 5px #C4344A' : 'none'; });
+    strip.style.transform = 'translateY(' + (-Math.max(0, Math.min(cuts.length - 4, k - 2)) * 104) + 'px)';
+  });
+  o.vids.push(usm, jordan);
+  const c = cycler(L, [7, 13, 6], k => { if (k === 0) play(usm, 0); if (k === 1) { at = -1; play(jordan, 0); } });
+  o.enter.push(() => { c.start(); sync.start(); }); o.leave.push(() => { c.stop(); sync.stop(); });
+}
+
+// 14 why now
+slide('14');
+
+// 15 latent space
+{ const o = laptopSlide('15', 737, 242, ['s9a', 's9b', 's9c'], 5);
+  const inset = pic(o.el, 'slides/15_inset.png', 'abs'); box(inset, 1491, 706, 375, 245, 25); }
+
+// 16 film, the three boards follow the three shots of the crew
+{ const o = slide('16');
+  const s = screen(o.el, 737, 247, 1003, 559, 6);
+  const L = ['s10a', 's10b', 's10c'].map(n => layer(s, n)); xfade(L, 0, true, true);
+  box(el('div', 'abs floor', o.el), 1491, 1028, 372, 20);
+  const film = media(o, 'film', 1491, 711, 375, 245, 25, { boxSizing: 'border-box', border: '7px solid #707176', background: '#707176' });
+  let cur = 0;
+  const loop = looper(() => { const k = Math.min(2, Math.floor(((film.currentTime || 0) % 18) / 6)); if (k !== cur) { cur = k; xfade(L, k); } });
+  o.enter.push(() => { cur = 0; xfade(L, 0, true); loop.start(); }); o.leave.push(() => loop.stop());
+}
+
+// 17 to 21
+['17', '18', '19', '20', '21'].forEach(n => slide(n));
+
+// navigation
+let cur = -1, timer = null;
+const count = document.getElementById('count');
+function decodeNear(i) { [i - 1, i + 1].forEach(j => { const o = slides[j]; if (o) o.el.querySelectorAll('img').forEach(im => { if (im.decode) im.decode().catch(() => {}); }); }); }
+function go(n) {
+  n = Math.max(0, Math.min(slides.length - 1, n));
+  if (n === cur) return;
+  const prev = cur; cur = n;
+  clearTimeout(timer);
+  slides.forEach((o, i) => {
+    o.el.classList.toggle('far', Math.abs(i - cur) > 1 && i !== prev);
+    if (i !== prev && i !== cur) { o.el.style.transition = 'none'; o.el.style.opacity = 0; o.el.style.zIndex = 0; }
+  });
+  const b = slides[cur];
+  if (prev >= 0) {
+    const a = slides[prev];
+    a.el.style.zIndex = 1; b.el.style.zIndex = 2;
+    b.el.style.transition = 'none'; b.el.style.opacity = 0; void b.el.offsetWidth;
+    b.el.style.transition = 'opacity 1.2s ease'; b.el.style.opacity = 1;
+    timer = setTimeout(() => {
+      slides.forEach((o, i) => {
+        if (i !== cur) { o.el.style.transition = 'none'; o.el.style.opacity = 0; o.vids.forEach(v => v.pause()); o.leave.forEach(f => f()); }
+        o.el.classList.toggle('far', Math.abs(i - cur) > 1);
+      });
+    }, 1250);
+  } else { b.el.style.zIndex = 2; b.el.style.opacity = 1; }
+  b.vids.forEach(v => play(v, 0)); b.enter.forEach(f => f());
+  decodeNear(cur);
+  try { history.replaceState(null, '', '#' + (cur + 1)); } catch (e) {}
+  count.textContent = (cur + 1) + ' / ' + slides.length; flash();
+}
+let ft = null;
+function flash() { count.classList.add('show'); clearTimeout(ft); ft = setTimeout(() => count.classList.remove('show'), 1800); }
+addEventListener('keydown', e => {
+  if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); go(cur + 1); }
+  else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'Home') go(0);
+  else if (e.key === 'End') go(slides.length - 1);
+  else if (e.key === 'f') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }
+});
+addEventListener('click', e => { if (e.clientX < innerWidth * 0.3) go(cur - 1); else go(cur + 1); });
+addEventListener('mousemove', flash);
+function fit() { const s = Math.min(innerWidth / 1920, innerHeight / 1080); F.style.transform = 'translate(-50%, -50%) scale(' + s + ')'; }
+addEventListener('resize', fit); fit();
+go(Math.max(0, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+</script>
+</body>
+</html>
