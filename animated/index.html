@@ -8,33 +8,47 @@
 <style>
   html, body { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }
   html { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-  #wrap { position: fixed; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
-  #fit { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; background: #000; transform-origin: 0 0; contain: layout paint; }
-  .slide { position: absolute; inset: 0; opacity: 0; }
-  .slide.far { display: none; }
+  #wrap { position: fixed; inset: 0; overflow: hidden; background: #000; }
+  /* the sky runs edge to edge behind the slide, whatever the window's shape */
+  #skyT, #skyB { position: absolute; left: 0; width: 100%; transition: background-color 1300ms cubic-bezier(.4,0,.1,1); }
+  #skyT { top: 0; }
+  #sky, #rain { position: absolute; left: 0; width: 100%; }
+  #sky > div { position: absolute; inset: 0; }
+  #rain { opacity: 0; transition: opacity 1200ms ease; }
+  #fit { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  .slide { position: absolute; inset: 0; display: none; }
+  .slide.on { display: block; }
   .abs { position: absolute; }
-  img { display: block; -webkit-user-drag: none; user-select: none; }
-  img.full { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
-  video { position: absolute; object-fit: cover; opacity: 0; transition: opacity 520ms cubic-bezier(.2,0,0,1); }
+  video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; opacity: 0; transition: opacity 900ms cubic-bezier(.2,0,0,1); }
   video.ready { opacity: 1; }
-  .fade { opacity: 0; transition: opacity 520ms cubic-bezier(.2,0,0,1); }
-  .fade.show { opacity: 1; }
-  .screen { overflow: hidden; isolation: isolate; background: #101216; }
-  .lid { box-sizing: border-box; border: 10px solid #FFFFFF4D; border-radius: 22px 22px 6px 6px; }
-  .base { background: #FFFFFF4D; border-radius: 3px 3px 16px 16px; }
-  .floor { background: #00000080; border-radius: 50%; filter: blur(9.33px); }
+  /* everything that floats on a slide rises and settles slowly, and its shadow on the floor answers */
+  .fl { position: absolute; inset: 0; transform-origin: 0 0; }
+  .slide.cur .fl { animation: bob 7.6s ease-in-out infinite; animation-delay: var(--fd, 0s); }
+  @keyframes bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -11px; } }
+  .slide.cur .sh { animation: shade 7.6s ease-in-out infinite; animation-delay: var(--fd, 0s); }
+  @keyframes shade { 0%, 100% { scale: 1 1; } 50% { scale: 0.9 0.8; } }
+  .screen { overflow: hidden; isolation: isolate; }
   .outline { box-sizing: border-box; border: 10px solid #FFFFFF4D; }
+  .floor { background: #00000080; border-radius: 50%; filter: blur(9.33px); }
   /* a live board inside a device */
   .stage { position: absolute; transform-origin: 0 0; overflow: hidden; pointer-events: none; user-select: none; -webkit-user-select: none; }
   .stage .sky, .stage .skyl, .stage .host, .stage .ghosts { position: absolute; inset: 0; }
   .ghost { position: absolute; }
-  .stage .mv { transition: all 448ms cubic-bezier(.3,0,.1,1); }
+  .stage .host > div > * { transition: filter 420ms cubic-bezier(.4,0,.6,1), opacity 420ms cubic-bezier(.4,0,.6,1); }
+  .stage .host > div > .mv, .stage .mv { transition: all 760ms cubic-bezier(.3,0,.1,1); }
+  .stage .host > div > .dim { filter: blur(14px); opacity: 0.3; }
   .slide.cur .stage .drift { animation: drift 10s ease-in-out infinite; animation-delay: var(--dl, 0s); }
   @keyframes drift { 0%, 100% { translate: 0 0; } 50% { translate: var(--dx) var(--dy); } }
-  .hand { position: absolute; left: 0; top: 0; width: calc(24 * var(--u)); height: calc(24 * var(--u)); margin: calc(-3 * var(--u)) 0 0 calc(-5 * var(--u)); opacity: 0; z-index: 6; }
-  .hand svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 calc(1 * var(--u)) calc(2 * var(--u)) #0007); }
-  .hand.touch { width: calc(34 * var(--u)); height: calc(34 * var(--u)); margin: calc(-17 * var(--u)) 0 0 calc(-17 * var(--u)); border-radius: 50%; background: #FFFFFF5C; box-shadow: inset 0 0 0 calc(1.5 * var(--u)) #FFFFFFB0; }
-  .ring { position: absolute; width: calc(46 * var(--u)); height: calc(46 * var(--u)); margin: calc(-23 * var(--u)) 0 0 calc(-23 * var(--u)); box-sizing: border-box; border-radius: 50%; border: calc(2 * var(--u)) solid #fff; opacity: 0; z-index: 6; }
+  .hand { position: absolute; left: 0; top: 0; width: calc(24 * var(--u)); height: calc(24 * var(--u)); margin: calc(-12 * var(--u)) 0 0 calc(-12 * var(--u)); box-sizing: border-box; border-radius: 50%; border: calc(4.6 * var(--u)) solid #FFFFFF; opacity: 0; z-index: 6; filter: drop-shadow(0 calc(1 * var(--u)) calc(3 * var(--u)) #0006); }
+  .hand.touch { width: calc(30 * var(--u)); height: calc(30 * var(--u)); margin: calc(-15 * var(--u)) 0 0 calc(-15 * var(--u)); border-width: calc(5 * var(--u)); border-color: #FFFFFFE0; }
+  .ripple { position: absolute; width: calc(56 * var(--u)); height: calc(56 * var(--u)); margin: calc(-28 * var(--u)) 0 0 calc(-28 * var(--u)); box-sizing: border-box; border-radius: 50%; border: calc(2 * var(--u)) solid #fff; opacity: 0; z-index: 6; }
+  .ringmenu { position: absolute; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; z-index: 4; font: 500 17px/1.2 "Inter", system-ui; letter-spacing: -0.01em; }
+  .barerow { display: inline-flex; align-items: center; gap: 12px; padding: 12px 20px; border-radius: 999px; white-space: nowrap; opacity: 0; filter: blur(6px); transition: opacity 520ms cubic-bezier(.2,0,0,1), filter 520ms cubic-bezier(.2,0,0,1), background-color 200ms ease; }
+  .ringmenu.open .barerow { opacity: 1; filter: blur(0); }
+  .barerow.hover { background-color: color-mix(in oklab, currentColor 14%, transparent); }
+  .barerow.picked { background-color: color-mix(in oklab, currentColor 26%, transparent); }
+  .barerow .sw { width: 10px; height: 10px; border-radius: 50%; background: currentColor; opacity: 0.85; }
+  .barerow .sub { opacity: 0.6; }
   #count { position: fixed; right: 18px; top: 14px; font: 500 12px/1 -apple-system, "Inter", sans-serif; color: #fff; opacity: 0; transition: opacity .5s ease; letter-spacing: .04em; pointer-events: none; }
   #count.show { opacity: .45; }
   /* review: a voice note on each slide */
@@ -55,229 +69,216 @@
 </style>
 </head>
 <body>
+<script src="slides-data.js"></script>
 <script src="boards-data.js"></script>
-<div id="wrap"><div id="fit"></div></div>
+<div id="wrap"><div id="skyT"></div><div id="skyB"></div><div id="sky"></div><canvas id="rain"></canvas><div id="fit"></div></div>
 <div id="count"></div>
 <div id="rev"><button id="recb" title="record a voice note for this slide (r)"><span class="dot"></span><span id="recl">voice note</span></button><span class="where" id="revw"></span><span class="said" id="revs"></span><input id="revt" placeholder="or type a note, enter to save"><button id="revc" style="display:none">copy notes</button></div>
 <script>
-const F = document.getElementById('fit');
+const WR = document.getElementById('wrap'), F = document.getElementById('fit'), SKY = document.getElementById('sky'), SKT = document.getElementById('skyT'), SKB = document.getElementById('skyB'), RAIN = document.getElementById('rain');
 const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cls) e.className = cls; if (parent) parent.appendChild(e); return e; };
 const box = (e, x, y, w, h, r) => { Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); if (r != null) e.style.borderRadius = typeof r === 'number' ? r + 'px' : r; return e; };
-const QS = new URLSearchParams(location.search);
-const HOSTED = /github\.io$/.test(location.hostname) || QS.has('webp');
-const IMG = HOSTED ? 'webp' : 'png';
-const U = p => p.replace(/\.png$/, '.' + IMG);
-const pic = (parent, src, cls) => { const i = el('img', cls || '', parent); i.decoding = 'async'; i.src = U(src); return i; };
+const HOSTED = /github\.io$/.test(location.hostname);
 const slides = [];
-
-function vid(parent, name, x, y, w, h, r, style) {
-  const v = el('video', '', parent);
-  v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.preload = HOSTED ? 'metadata' : 'auto';
-  v.src = 'vid/' + name + '.mp4';
-  box(v, x, y, w, h, r);
-  if (style) Object.assign(v.style, style);
-  v.addEventListener('playing', () => v.classList.add('ready'));
-  return v;
-}
-function play(v, from) { try { if (from != null) v.currentTime = from; } catch (e) {} const p = v.play(); if (p && p.catch) p.catch(() => {}); }
-// a video's clock, or the wall clock if the video is not running, so a flow never waits on a stalled clip
-function clock(v, len) { let t0 = performance.now(); return { reset() { t0 = performance.now(); }, now() { return (!v.paused && v.readyState >= 2 && v.currentTime > 0) ? v.currentTime % len : ((performance.now() - t0) / 1000) % len; } }; }
-function screen(parent, x, y, w, h, r) { const s = el('div', 'abs screen', parent); box(s, x, y, w, h, r); s._w = w; s._h = h; return s; }
-function laptop(parent, x, y, scale) {
-  const g = el('div', 'abs fade', parent); box(g, x, y, 1170, 760); g.style.transformOrigin = '0 0'; g.style.transform = 'scale(' + scale + ')';
-  box(el('div', 'abs lid', g), 61, 0, 1037, 588);
-  box(el('div', 'abs base', g), 0, 595, 1170, 16);
-  box(el('div', 'abs floor', g), 0, 734, 1142, 20);
-  g.scr = screen(g, 77, 13, 1003, 559, 6);
-  return g;
-}
-function phone(parent, x, y, sw, sh) {
-  const g = el('div', 'abs', parent); box(g, x, y, sw + 32, sh + 32);
-  box(el('div', 'abs outline', g), 0, 0, sw + 32, sh + 32, 46 * sw / 266);
-  box(el('div', 'abs floor', g), 0, sh + 32 + 36, sw + 32, 20);
-  g.scr = screen(g, 16, 16, sw, sh, 30 * sw / 266);
-  return g;
-}
-function skyPatch(parent, x, y, w, h) {
-  const p = el('div', 'abs fade', parent); box(p, x, y, w, h);
-  p.style.background = 'url(' + U('slides/night_sky.png') + ') 0 ' + (-y) + 'px / ' + w + 'px 1080px no-repeat';
-  return p;
-}
-function looper(fn) { let id = 0; const run = () => { fn(); id = requestAnimationFrame(run); }; return { start() { cancelAnimationFrame(id); run(); }, stop() { cancelAnimationFrame(id); } }; }
-function slide(img, name) {
-  const s = el('div', 'slide far', F);
-  if (img) pic(s, 'slides/' + img + '.png', 'full');
-  const o = { el: s, name: name || '', vids: [], enter: [], leave: [], keys: [] };
-  slides.push(o);
-  return o;
-}
-function media(o, name, x, y, w, h, r, style) { const v = vid(o.el, name, x, y, w, h, r, style); o.vids.push(v); return v; }
 </script>
 <script src="engine.js"></script>
 <script>
-// 1 title
-slide('01', 'title');
-
-// 2 to 4, our origin
-{ const o = slide('02', 'slide 1 · origin, douglass'); media(o, 'douglass', 156, 397, 450, 450, 20, { filter: 'saturate(113%)' }); }
-{ const o = slide('03', 'slide 1.1 · origin, the lego set'); media(o, 'kid', 733, 397, 450, 450, 20, { filter: 'saturate(127%)' }); }
-{ const o = slide('04', 'slide 1.2 · origin, grandma and the stars'); media(o, 'grandma', 1311, 397, 450, 450, 20, { filter: 'saturate(125%)' }); }
-
-// 5 our philosophy
-{ const o = slide('05', 'slide 2.1 · philosophy'); media(o, 'family', 755, 186, 1033, 658, 25);
-  const cam = pic(o.el, 'slides/05_cam.png', 'abs'); box(cam, 651, 737, 214, 214, 32); }
-
-// 6 and 7, the problem, with rain between the sky and the content
-function rainSlide(n, name) {
-  const o = slide(null, name);
-  pic(o.el, 'slides/' + n + '_sky.png', 'full');
-  const c = el('canvas', 'abs', o.el); c.width = 1920; c.height = 820; box(c, 0, 0, 1920, 820);
-  pic(o.el, 'slides/' + n + '_content.png', 'full');
-  const g = c.getContext('2d'); g.lineCap = 'round'; g.lineWidth = 2; g.strokeStyle = '#fff';
-  const A = 24 * Math.PI / 180, sx = -Math.sin(A), sy = Math.cos(A);
-  const drops = Array.from({ length: 120 }, () => ({ x: Math.random() * 2400, y: Math.random() * 820, len: 11 + Math.random() * 13, v: 620 + Math.random() * 380, a: 0.04 + Math.random() * 0.15 }));
-  let last = 0;
-  const loop = looper(() => {
-    const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
-    g.clearRect(0, 0, 1920, 820);
-    for (const d of drops) {
-      d.x += sx * d.v * dt; d.y += sy * d.v * dt;
-      if (d.y > 830) { d.y = -30; d.x = Math.random() * 2400; }
-      g.globalAlpha = d.a * Math.max(0, 1 - d.y / 800);
-      g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(d.x + sx * d.len, d.y + sy * d.len); g.stroke();
-    }
-  });
-  o.enter.push(() => { last = performance.now(); loop.start(); });
-  o.leave.push(() => loop.stop());
+// ---- the slides are the final deck's own code. each helper below finds a piece of a slide by its layer name ----
+const kit = i => parseHTML(SD[i].html);
+const named = (root, name, nth) => [...root.querySelectorAll('[layer-name^="' + name + '"]')][nth || 0];
+const at = (root, x, y) => [...root.children].find(c => Math.abs(_px(c.style.left) - x) < 3 && Math.abs(_px(c.style.top) - y) < 3);
+const wide = (root, w, nth) => [...root.children].filter(c => (c.getAttribute('layer-name') || '') === 'floor bar' && Math.abs(_px(c.style.width) - w) < 3)[nth || 0];
+function slide(i) {
+  const d = SD[i], s = el('div', 'slide', F), root = kit(i);
+  const o = { el: s, root, sky: root.style.backgroundImage, name: d.name.replace(/^run \d+ · /, ''), vids: [], enter: [], leave: [], keys: [], assets: d.assets, n: 0 };
+  root.style.backgroundImage = 'none'; root.style.overflow = 'visible';
+  const rain = named(root, 'rain'); if (rain) { rain.remove(); o.rain = true; }
+  s.appendChild(root); slides.push(o);
   return o;
 }
-{ const o = rainSlide('06', 'slide 3 · the problem');
-  media(o, 'woman', 156, 404, 767, 459, 25); media(o, 'guitar', 997, 404, 767, 459, 25); }
-rainSlide('07', 'slide 3.1 · the problem, continued');
+// a group of pieces that floats as one thing, over its shadow
+function floatUp(o, nodes, shadow) {
+  nodes = nodes.filter(Boolean); if (!nodes.length) return null;
+  const g = document.createElement('div'); g.className = 'fl';
+  nodes[0].parentNode.insertBefore(g, nodes[0]); nodes.forEach(x => g.appendChild(x));
+  const d = (-1.7 * o.n++) + 's'; g.style.setProperty('--fd', d);
+  if (shadow) { shadow.classList.add('sh'); shadow.style.setProperty('--fd', d); g.shadow = shadow; }
+  return g;
+}
+function film(o, node, name, style) {
+  const v = el('video', '', node);
+  v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.preload = HOSTED ? 'metadata' : 'auto';
+  v.src = 'vid/' + name + '.mp4'; node.style.overflow = 'hidden';
+  if (style) Object.assign(v.style, style);
+  v.addEventListener('playing', () => v.classList.add('ready'));
+  o.vids.push(v); return v;
+}
+function play(v, from) { try { if (from != null) v.currentTime = from; } catch (e) {} const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+function clock(v, len) { let t0 = performance.now(); return { reset() { t0 = performance.now(); }, now() { return (!v.paused && v.readyState >= 2 && v.currentTime > 0) ? v.currentTime % len : ((performance.now() - t0) / 1000) % len; } }; }
+// a device's screen, emptied of the picture the slide was drawn with, ready for a live board
+function screenOf(node) { node.textContent = ''; node.style.backgroundImage = 'none'; node.classList.add('screen'); node._w = _px(node.style.width); node._h = _px(node.style.height); return node; }
+function laptopOf(o, root) { root = root || o.root; const media = named(root, 'media · desktop'), g = floatUp(o, [media, named(root, 'mac outline · lid'), named(root, 'mac outline · base')], wide(root, 1142) || wide(root, 1170)); g.media = media; return g; }
+const shift = (g, dx, dy, k) => { g.style.transform = 'translate(' + dx + 'px,' + dy + 'px)' + (k ? ' scale(' + k + ')' : ''); const h = g.shadow, q = k || 1; if (h) ['left', 'top', 'width', 'height'].forEach((p, i) => { h.style[p] = (_px(h.style[p]) * q + (i === 0 ? dx : i === 1 ? dy : 0)) + 'px'; }); };
+// pieces leaving a slide and coming back to it
+const away = e => { if (!e || e._off) return; e._off = true; const a = recedeEl(e); a.onfinish = () => { e.style.visibility = 'hidden'; a.cancel(); }; };
+const back = (e, d) => { if (!e || !e._off) return; e._off = false; e.style.visibility = ''; arriveEl(e, d || 0); };
+const hidden = e => { if (e) { e._off = true; e.style.visibility = 'hidden'; } return e; };
+
+// corrections that hold for a board wherever it shows
+const NIGHT = new Set(['listing', 'room', 'plants', 'thirsty', 'cart', 'eggs', 'm1', 'm2', 'm3']);
+window.dressBoard = (key, root) => {
+  // on the night colorway a shadow is dark
+  if (NIGHT.has(key)) root.querySelectorAll('div').forEach(e => { if (/^blur\(/.test(e.style.filter) && !e.children.length && !e.style.backgroundImage && e.style.backgroundColor) e.style.backgroundColor = '#00000080'; });
+  // polaris opens with the globe and its name, like every other space
+  if (key === 'polaris') { const mag = [...root.children].find(c => c.tagName.toLowerCase() === 'svg' && _px(c.style.left) < 120 && _px(c.style.top) < 120), p = parseBoard('piano');
+    if (mag) { const globe = p.children[0], nm = p.children[1]; const t = [...nm.querySelectorAll('*')].find(n => !n.children.length && n.textContent.trim()); if (t) t.textContent = 'polaris'; root.insertBefore(nm, root.firstChild); root.insertBefore(globe, nm); mag.remove(); } }
+};
+const live = (node, w, h, touch) => { const S = stage(screenOf(node), w, h, touch); S.dress = window.dressBoard; return S; };
+const tickOff = (S, label, done) => { const row = S.find(label), d = S.find(done); if (!row || !d || !row.previousElementSibling || !d.previousElementSibling) return; const a = row.previousElementSibling, b = d.previousElementSibling.cloneNode(true); row.parentNode.replaceChild(b, a); b.animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1 }], { duration: 520, easing: EASE.settle }); };
+const topPiece = (S, e) => { while (e && e.parentNode !== S.root) e = e.parentNode; return e; };
+
+// 1 title
+{ const o = slide(0); floatUp(o, [named(o.root, 'big dipper')], named(o.root, 'Star shadows core')); }
+
+// 2 to 4, our origin. the lines sit at one height across the three, so the words hold still as the pictures change
+{ const o = slide(1); const t = [...o.root.children].find(c => c.style.fontSize === '40px'); if (t) t.style.top = '174px';
+  const m = named(o.root, 'douglass at the press'); film(o, m, 'douglass', { filter: 'saturate(113%)' }); floatUp(o, [m], wide(o.root, 450)); }
+{ const o = slide(2); const m = named(o.root, 'calvary as a kid'); film(o, m, 'kid', { filter: 'saturate(127%)' }); floatUp(o, [m], wide(o.root, 450, 0)); floatUp(o, [named(o.root, 'douglass at the press')], wide(o.root, 450, 1)); }
+{ const o = slide(3); const t = named(o.root, 'text', 1) && [...o.root.children].find(c => c.textContent.trim() === 'our origin'); if (t) t.style.fontSize = '25px';
+  const m = named(o.root, 'media · an elder'); film(o, m, 'grandma', { filter: 'saturate(125%)' }); floatUp(o, [m], wide(o.root, 450, 0)); floatUp(o, [named(o.root, 'douglass at the press')], wide(o.root, 450, 1)); floatUp(o, [named(o.root, 'calvary as a kid')], wide(o.root, 450, 2)); }
+
+// 5 our philosophy
+{ const o = slide(4); const m = named(o.root, 'media · people walking'); film(o, m, 'family'); floatUp(o, [m], wide(o.root, 980));
+  floatUp(o, [at(o.root, 658, 744), [...o.root.children].filter(c => Math.abs(_px(c.style.left) - 658) < 3)[1]], wide(o.root, 136)); }
+
+// 6 and 7, the problem, under rain
+{ const o = slide(5); const a = at(o.root, 156, 404), b = named(o.root, 'media · a finished study guide');
+  film(o, a, 'woman'); film(o, b, 'guitar'); floatUp(o, [a], wide(o.root, 767, 0)); floatUp(o, [b], wide(o.root, 767, 1)); }
+{ const o = slide(6); const t = [...o.root.children].find(c => c.style.fontSize === '40px'); if (t) t.style.top = '167px';
+  [0, 1, 2, 3].forEach(i => floatUp(o, [named(o.root, 'chart · consumer ai spending', i)])); }
 
 // 8 northstar is a space designed for the journey: one man's day on his own devices, in step with the film of him
-{ const o = slide('08', 'slide 4 · a space designed for the journey');
+{ const o = slide(7); const R = o.root;
   o.keys = ['w1', 'w2', 'w3', 'c1', 'c2', 'c3', 'j1', 'j2', 'j3', 'm1', 'm2', 'm3'];
-  const man = media(o, 'man', 138, 405, 400, 408, 25);
-  const P = [678, 1068, 1467].map(x => stage(screen(o.el, x, 330, 266, 579, 30), 440, 956, true));
-  P.forEach((p, i) => p.clear('w' + (i + 1)));
-  const patch = skyPatch(o.el, 610, 286, 1310, 794);
-  const lap = laptop(o.el, 710, 318, 0.86); const L = stage(lap.scr, 1920, 1080); L.clear('j1');
-  const pad = el('div', 'abs fade', o.el); box(pad, 817, 322, 792, 700);
-  box(el('div', 'abs outline', pad), 0, 0, 792, 602, 36);
-  box(el('div', 'abs floor', pad), 40, 650, 712, 20);
-  pad.scr = screen(pad, 16, 16, 760, 570, 22);
-  const M = stage(pad.scr, 1366, 1024, true); M.clear('m1');
-  const ck = clock(man, 36);
-  // ticking an item off the list uses the list's own ticked circle
-  const tick = (S, label) => { const row = S.find(label); const done = S.find('2 croissants'); if (!row || !done) return; const a = row.parentNode.firstElementChild, b = done.parentNode.firstElementChild.cloneNode(true); row.parentNode.replaceChild(b, a); b.animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1 }], { duration: 380, easing: EASE.settle }); };
+  const mv = at(R, 138, 405), man = film(o, mv, 'man'); floatUp(o, [mv], wide(R, 400));
+  const P = [], G = [];
+  [0, 1, 2].forEach(i => { const m = named(R, 'media · mobile', i), g = floatUp(o, [m, named(R, 'phone outline', i)], wide(R, 298, i)); G.push(g, g.shadow); P.push(live(m, 440, 956, true)); P[i].clear('w' + (i + 1)); });
+  // the laptop is the deck's own, from the product slides, and the tablet follows its outline
+  const k9 = kit(8); [...k9.children].forEach(c => { if (/^text/.test(c.getAttribute('layer-name') || '')) c.remove(); }); [...k9.children].forEach(c => R.appendChild(c));
+  const lap = laptopOf(o, R); shift(lap, 128, 134, 0.86); const L = live(lap.media, 1920, 1080); L.clear('j1'); hidden(lap); hidden(lap.shadow);
+  const padw = el('div', 'abs', R); box(padw, 817, 322, 792, 700); const pad = floatUp(o, [padw]);
+  box(el('div', 'abs outline', padw), 0, 0, 792, 602, 36);
+  const pfl = el('div', 'abs floor', R); box(pfl, 857, 972, 712, 20); pfl.classList.add('sh'); hidden(pad); hidden(pfl);
+  const ps = el('div', 'abs', padw); box(ps, 16, 16, 760, 570, 22); const M = live(ps, 1366, 1024, true); M.clear('m1');
+  const ck = clock(man, 39);
   o.enter.push(() => ck.reset());
   runner(o, async w => {
     const until = async s => { while (ck.now() < s) await w(50); };
-    patch.classList.remove('show'); lap.classList.remove('show'); pad.classList.remove('show'); L.clear('j1'); M.clear('m1');
-    // morning, the workout: swapping the lift, north asking in the chat, then the sets
-    P[0].set('w1', true); P[1].clear('w2'); P[2].clear('w3');
-    await until(2.0); await P[0].press(w, 'dumbbell curls');
-    await until(3.0); P[1].set('w2', true);
-    await until(5.4); await P[1].press(w, 'try 190');
-    await until(6.4); P[2].set('w3', true);
-    await until(9.0); await P[2].press(w, /^start set 1$/);
+    away(lap); away(lap.shadow); away(pad); away(pfl); G.forEach(g => back(g, 200)); L.clear('j1'); M.clear('m1');
+    // morning, the workout. all three phones are there together, each with its own thing going
+    P[0].set('w1', true); P[1].set('w2', true); P[2].set('w3', true);
+    const ans = P[1].holdBack(/^185 for 3 sets/);
+    await until(1.7); P[1].say(w, ans, 0).catch(() => {});
+    await until(2.4); await P[0].press(w, 'dumbbell curls');
+    await until(3.7); await P[2].press(w, /^start set 1$/);
+    await until(4.8); await P[1].press(w, 'try 190');
     // midday, cooking: the list gets ticked off and the timers run
-    await until(12); P[0].to('c1'); await w(300); P[1].to('c2'); P[1].tick('0:42', -1); await w(300); P[2].to('c3'); P[2].tick('1:40', -1); P[2].tick('4:15', -1);
-    await until(14.2); await P[0].press(w, '¾ cup milk'); tick(P[0], '¾ cup milk');
-    await until(16.0); await P[0].press(w, 'vanilla, cinnamon, salt'); tick(P[0], 'vanilla, cinnamon, salt');
-    // sunset, the job search on the laptop: the fit, every application as a sheet, the resume tailored
-    await until(18); patch.classList.add('show'); lap.classList.add('show'); L.set('j1', true);
-    await w(700); P.forEach(p => p.clear());
-    await until(21.4); await L.press(w, 'save'); L.to('j2');
-    await until(25.2); await L.press(w, 'lumen health'); L.to('j3');
-    await until(28.2); await L.press(w, 'accept all');
-    // night, the film on the tablet: watching, asking north about it, the bookshelf told
-    await until(30); lap.classList.remove('show'); pad.classList.add('show'); L.rest(); M.set('m1', true); M.tick('18:42', 1);
-    await w(700); L.clear('j1');
-    await until(31.7); await M.press(w, [M.bw * 0.085, M.bh * 0.748]); M.to('m2');
-    await until(33.7); await M.press(w, 'how the books fall'); M.to('m3'); M.tick(/^1:52/, 1);
+    await until(6); P[0].to('c1'); P[1].to('c2'); P[1].tick('0:42', -1); P[2].to('c3'); P[2].tick('1:40', -1); P[2].tick('4:15', -1);
+    await until(8.2); await P[0].press(w, '¾ cup milk'); tickOff(P[0], '¾ cup milk', '2 croissants');
+    await until(10.2); await P[0].press(w, 'vanilla, cinnamon, salt'); tickOff(P[0], 'vanilla, cinnamon, salt', '2 croissants');
+    // sunset, the job search. the phones go back, the laptop comes in, then its screen: the fit, the resume, every application
+    await until(12); G.forEach(g => away(g)); await w(620); back(lap); back(lap.shadow, 100); P.forEach(p => p.clear()); await w(620); L.set('j1', true);
+    const q = L.holdBack(/^ok, what would you change$/, /^lead with the consent flow/);
+    await until(15.2); await L.say(w, q, 0, 'ok, what would you change');
+    await until(17.6); await L.say(w, q, 1);
+    await until(19.6); await L.press(w, 'tailor my resume'); L.to('j3');
+    await until(23.4); await L.press(w, 'accept all');
+    await until(25.2); await L.press(w, [1170, 110]); L.to('j2');
+    await until(28.2); await L.move(w, 'lumen health');
+    // night, the film on the tablet: watching, pausing to ask north about it, the bookshelf told
+    await until(30); away(lap); away(lap.shadow); L.rest(); await w(620); back(pad); back(pfl, 100); L.clear('j1'); await w(520); M.set('m1', true); M.tick('18:42', 1);
+    await until(32.4); await M.press(w, [M.bw * 0.085, M.bh * 0.748]); M.to('m2');
+    const b = M.holdBack(/^how is he moving her books$/, /^he's behind her shelf/);
+    await until(33.6); await M.say(w, b, 0, 'how is he moving her books');
+    await until(35.4); await M.say(w, b, 1);
+    await until(36.6); await M.press(w, 'how the books fall'); M.to('m3'); M.tick(/^1:52/, 1);
     while (ck.now() > 30) await w(60);
     P.forEach(p => p.rest()); M.rest();
   });
 }
 
-// a laptop slide whose one screen moves through spaces, a hand working it
-function laptopSlide(img, name, x, y, first) {
-  const o = slide(img, name);
-  o.S = stage(screen(o.el, x, y, 1003, 559, 6), 1920, 1080); o.S.set(first);
+// the product slides: one laptop, in one place, floating. north's ring takes it from space to space
+const HOME = { x: 737, y: 220 };
+function productSlide(i, first) {
+  const o = slide(i), R = o.root, lap = laptopOf(o), m = lap.media;
+  shift(lap, HOME.x - _px(m.style.left), HOME.y - _px(m.style.top));
+  const t = [...R.children].find(c => c.textContent.trim() === 'product'); if (t) Object.assign(t.style, { left: '774px', top: '67px', width: '915px' });
+  o.lap = lap; o.S = live(m, 1920, 1080); o.S.set(first);
   return o;
 }
-const GLOBE = [93, 90];
+const SPACES = { home: ['home'], polaris: ['polaris', 'the site'], piano: ['piano', 'gymnopédie no. 1'], bookcase: ['bookcase', 'step 10 of 12'], reunion: ['hayes reunion', 'the shirts'], shop: ['closet', 'the m5 shacket'], learn: ['biology', 'plant and animal cells'], research: ['reading weil', 'the wall'], usm: ['USM germany design week'], jordan: ['air jordan pitch'], feed: ['gilead', 'the feed'] };
+const trail = (S, w, keys, to) => S.ringTo(w, keys.filter(k => k !== S.key).map(k => SPACES[k]), keys.filter(k => k !== S.key).indexOf(to), to);
 
-// 9 slide 5: home, then the spaces behind its cards
-{ const o = laptopSlide('09', 'slide 5 · spaces', 753, 227, 'home'); const S = o.S; o.keys = ['home', 'polaris', 'piano', 'bookcase', 'reunion'];
+// 9 slide 5: home, and the spaces behind it
+{ const o = productSlide(8, 'home'); const S = o.S, K = o.keys = ['home', 'polaris', 'piano', 'bookcase', 'reunion'];
   runner(o, async w => {
-    S.set('home', true); await w(3200);
-    await S.press(w, 'designing the home widgets'); S.to('polaris'); await w(4300);
-    await S.press(w, GLOBE); S.to('piano'); await w(4300);
-    await S.press(w, GLOBE); S.to('bookcase'); await w(4300);
-    await S.press(w, GLOBE); S.to('reunion'); await w(4600);
-    await S.press(w, GLOBE); S.rest();
+    S.set('home', true); await w(3600);
+    await trail(S, w, K, 'polaris'); await w(2200); await S.move(w, 'headline'); await w(2200);
+    await trail(S, w, K, 'piano'); await w(4600);
+    await trail(S, w, K, 'bookcase'); await w(2000); await S.press(w, 'strap it to the wall'); tickOff(S, 'strap it to the wall', 'sort the parts'); await w(2200);
+    await trail(S, w, K, 'reunion'); const h = S.holdBack(/^fixing the spacing on family reunion/); await w(2000); await S.say(w, h, 0); await w(2200);
+    await trail(S, w, K, 'home'); S.rest(); await w(600);
   });
 }
 
 // 10 slide 5.1: shopping, learning, research
-{ const o = laptopSlide('10', 'slide 5.1 · every kind of moment', 733, 220, 'shop'); const S = o.S; o.keys = ['shop', 'learn', 'research'];
+{ const o = productSlide(9, 'shop'); const S = o.S, K = o.keys = ['shop', 'learn', 'research'];
   runner(o, async w => {
-    S.set('shop', true); await w(2600);
-    await S.press(w, 'try it on me'); await w(1500);
-    await S.press(w, GLOBE); S.to('learn'); S.tick('1:43', -1); await w(2600);
-    await S.press(w, 'next'); await w(1700);
-    await S.press(w, GLOBE); S.to('research'); await w(2400);
-    await S.press(w, 'for examples'); await w(1900);
-    await S.press(w, GLOBE); S.rest();
+    S.set('shop', true); let h = S.holdBack(/^nice, i think i want it$/, /^it's ready on the right/); await w(2400);
+    await S.say(w, h, 0, 'nice, i think i want it'); await w(700); await S.say(w, h, 1); await w(900); await S.press(w, 'add to cart'); await w(1500);
+    await trail(S, w, K, 'learn'); S.tick('1:43', -1); await w(2600); await S.press(w, 'next'); await w(2200);
+    await trail(S, w, K, 'research');
+    const panel = topPiece(S, S.find('every separation is a link')); if (panel) panel.style.opacity = 0;
+    h = S.holdBack(/^can you lay it out for me$/, /^i generated a diagram/); await w(1900);
+    await S.say(w, h, 0, 'can you lay it out for me'); await w(800); await S.say(w, h, 1); if (panel) { panel.style.opacity = ''; arriveEl(panel, 0); } await w(3600);
+    await trail(S, w, K, 'shop'); S.rest(); await w(400);
   });
 }
 
-// 11 slide 5.2: one moment leads into the next. the factory brief, what's next, the shoe in 3d, the shoe on its own
-{ const o = laptopSlide('11', 'slide 5.2 · one moment leads into the next', 738, 214, 'briefB'); const S = o.S; o.keys = ['briefB', 'briefC', 'briefD', 'slipon'];
+// 11 slide 5.2: one moment leads into the next. the brief, what's next, the shoe in 3d, the shoe on its own
+{ const o = productSlide(10, 'briefB'); const S = o.S; o.keys = ['briefB', 'briefC', 'briefD', 'slipon'];
   runner(o, async w => {
-    S.set('briefB', true); await w(3000);
-    await S.press(w, [1119, 92]); S.to('briefC'); await w(2100);
-    await S.press(w, 'look at the shoe in 3d'); S.to('briefD'); await w(3400);
-    await S.press(w, 'materials'); await w(1300);
-    await S.press(w, [1197, 309]); S.to('slipon'); await w(4000);
-    await S.press(w, [1326, 141]); S.rest();
+    S.set('briefB', true); await w(3800);
+    await S.press(w, [1119, 92]); S.to('briefC'); await w(2600);
+    await S.press(w, 'look at the shoe in 3d'); S.to('briefD'); await w(2600);
+    await S.move(w, [1010, 560]); await w(1300); await S.move(w, [1180, 520]); await w(1500);
+    await S.press(w, [1197, 309]); S.to('slipon'); await w(4600);
+    await S.press(w, [1326, 141]); S.rest(); S.to('briefB'); await w(600);
   });
 }
 
-// 12 slide 5.3: the apartment hunt, the room, then the spaces they share once they live together
-{ const o = slide('12', 'slide 5.3 · a space for two'); o.keys = ['listing', 'room', 'plants', 'thirsty', 'cart', 'eggs'];
-  const S = stage(screen(o.el, 737, 247, 1003, 559, 6), 1920, 1080); S.set('listing');
-  const patch = skyPatch(o.el, 640, 216, 1280, 864);
-  const g = el('div', 'abs fade', o.el); box(g, 0, 0, 1920, 1080);
-  const keys = ['plants', 'thirsty', 'cart', 'eggs'];
-  const PH = keys.map((n, i) => { const s = stage(phone(g, 669 + i * 292, 262, 232, 504).scr, 440, 956, true); s.clear(n); return s; });
+// 12 slide 5.3: the apartment hunt, the room they furnish together, then the spaces they share once they live there
+{ const o = productSlide(11, 'listing'); const S = o.S, R = o.root; o.keys = ['listing', 'room', 'plants', 'thirsty', 'cart', 'eggs'];
+  const word = [...R.children].find(c => c.textContent.trim() === 'shareability'); if (word) word.remove();
+  const keys = ['plants', 'thirsty', 'cart', 'eggs'], PG = [], PH = [];
+  keys.forEach((n, i) => { const k8 = kit(7), m = named(k8, 'media · mobile', 0), ol = named(k8, 'phone outline', 0), fb = wide(k8, 298, 0);
+    [m, ol, fb].forEach(c => R.appendChild(c)); const g = floatUp(o, [m, ol], fb); shift(g, 669 + i * 292 - 662 * 0.872, 262 - 314 * 0.872, 0.872); PG.push(hidden(g), hidden(fb)); const s = live(m, 440, 956, true); s.clear(n); PH.push(s); });
   runner(o, async w => {
-    patch.classList.remove('show'); g.classList.remove('show'); PH.forEach((p, i) => p.clear(keys[i]));
-    S.set('listing', true); await w(3600);
-    await S.press(w, 'ask for saturday at 11'); await w(600); S.to('room'); await w(2600);
-    await S.press(w, 'floor lamp'); await w(2200); S.rest();
-    patch.classList.add('show'); g.classList.add('show');
-    for (let i = 0; i < 4; i++) { PH[i].set(keys[i], true); await w(260); }
-    S.clear('listing');
-    await w(1700); await PH[0].press(w, 'Water');
-    await w(900); await PH[1].press(w, 'water two cups, slowly');
-    await w(900); await PH[2].press(w, 'place the order');
-    await w(900); await PH[3].press(w, 'done');
-    await w(2600);
+    PG.forEach(g => away(g)); back(o.lap); back(o.lap.shadow); PH.forEach((p, i) => p.clear(keys[i]));
+    S.set('listing', true); const h = S.holdBack(/^they're showing it saturday at 11/); await w(2600); await S.say(w, h, 0); await w(2600);
+    S.to('room'); await w(3000);
+    await S.drag(w, S.find('floor lamp') && S.find('floor lamp').parentNode.firstElementChild, [1173, 610]); await w(2600); S.rest();
+    away(o.lap); away(o.lap.shadow); await w(700); S.clear('listing');
+    PG.forEach((g, i) => back(g, Math.floor(i / 2) * 140)); await w(500);
+    PH.forEach((p, i) => p.set(keys[i], true)); await w(7200);
   });
 }
 
 // 13 slide 8: putting it to the test, the agency work in three spaces
-{ const o = laptopSlide('13', 'slide 8 · putting it to the test', 452, 362, 'usm'); const S = o.S; o.keys = ['usm', 'jordan', 'feed'];
-  const usm = vid(document.body, 'usm', 0, 0, 0, 0, 0), jordan = vid(document.body, 'jordan', 0, 0, 0, 0, 0);
-  [usm, jordan].forEach(v => { v.remove(); v.classList.add('ready'); v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;opacity:1'; });
-  usm.style.objectFit = 'contain'; usm.style.background = '#000';
-  o.vids.push(usm, jordan);
+{ const o = slide(12), lap = laptopOf(o), S = live(lap.media, 1920, 1080), K = o.keys = ['usm', 'jordan', 'feed']; S.set('usm');
+  const mk = n => { const v = document.createElement('video'); v.muted = true; v.loop = true; v.playsInline = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.preload = 'metadata'; v.src = 'vid/' + n + '.mp4'; v.classList.add('ready'); o.vids.push(v); return v; };
+  const usm = mk('usm'), jordan = mk('jordan'); usm.style.objectFit = 'contain'; usm.style.background = '#000';
   const bg = (e, s) => e && [...e.querySelectorAll('*')].find(n => (n.getAttribute('style') || '').includes(s));
-  let sync = null;
   // usm: the assembly plays in the viewer, under its own label, and the label's clock runs with it
   const dressUsm = () => { const v = bg(S.root, '6WZ5V2'); if (!v) return; v.insertBefore(usm, v.firstChild); play(usm, 0);
     const t = S.find('0:05'); if (t) S.every(() => { t.textContent = '0:' + String(Math.floor(usm.currentTime || 0)).padStart(2, '0'); }, 250); };
@@ -288,15 +289,15 @@ const GLOBE = [93, 90];
     const sel = [...rail.children].find(c => c.style.outline), out = sel ? sel.style.outline : '5px solid #B5001F', off = sel ? sel.style.outlineOffset : '';
     const tpl = first.cloneNode(true); tpl.style.outline = 'none';
     rail.textContent = '';
-    const thumbs = Array.from({ length: 14 }, (_, i) => { const d = tpl.cloneNode(true); d.style.backgroundImage = 'url(jordan/s' + i + '.jpg)'; d.style.transition = 'translate 600ms ' + EASE.water + ', outline-color 300ms ease'; rail.appendChild(d); return d; });
+    const thumbs = Array.from({ length: 14 }, (_, i) => { const d = tpl.cloneNode(true); d.style.backgroundImage = 'url(jordan/s' + i + '.jpg)'; d.style.transition = 'translate 900ms ' + EASE.water + ', outline-color 400ms ease'; rail.appendChild(d); return d; });
     const now = S.find('0:36'), cnt = S.find('10 of 14'), bar = now && now.nextElementSibling, segs = bar ? [...bar.children] : [];
     const x0 = segs.length ? segs[0].getBoundingClientRect().left : 0, W = bar ? bar.getBoundingClientRect().width : 1;
     const starts = segs.map(s => (s.getBoundingClientRect().left - x0) / W * 53);
-    let at = -1;
+    let pos = -1;
     S.every(() => {
       const ct = jordan.currentTime || 0; let k = 0; for (let i = 0; i < starts.length; i++) if (ct >= starts[i] + 0.1) k = i;
       if (now) now.textContent = Math.floor(ct / 60) + ':' + String(Math.floor(ct) % 60).padStart(2, '0');
-      if (k === at) return; at = k;
+      if (k === pos) return; pos = k;
       segs.forEach((s, i) => { s.style.backgroundColor = i <= k ? '#FFFFFFE6' : '#FFFFFF4D'; });
       if (cnt) cnt.textContent = (k + 1) + ' of 14';
       const top = Math.max(0, Math.min(14 - 5, k - 2));
@@ -305,94 +306,104 @@ const GLOBE = [93, 90];
   };
   runner(o, async w => {
     S.set('usm', true); dressUsm(); await w(8600);
-    usm.pause(); await S.press(w, GLOBE); S.to('jordan'); dressJordan(); await w(14500);
-    jordan.pause(); await S.press(w, GLOBE); S.to('feed'); await w(2600);
-    await S.press(w, 'the map'); await w(2800);
-    await S.press(w, GLOBE); S.rest();
+    usm.pause(); await trail(S, w, K, 'jordan'); await w(500); dressJordan(); await w(14500);
+    jordan.pause(); await trail(S, w, K, 'feed'); await w(5600);
+    await trail(S, w, K, 'usm'); S.rest(); await w(300);
   });
 }
 
 // 14 why now
-slide('14', 'slide 9.2 · why now');
+{ const o = slide(13); floatUp(o, [at(o.root, 116, 417), ...['graph one · caption', 'graph one · 7×', 'graph one · line', 'graph one · 1×', 'graph one · years'].map(n => named(o.root, n))], wide(o.root, 465, 0));
+  floatUp(o, [at(o.root, 692, 417), ...['graph two · caption', 'graph two · pie', 'graph two · legend'].map(n => named(o.root, n))], wide(o.root, 465, 1)); }
 
-// 15 latent space: the room on the left of the screen is the room in the film beside it
-{ const o = laptopSlide('15', 'latent space · go to market', 737, 242, 'parents'); const S = o.S; o.keys = ['parents', 'sampler', 'chefs'];
-  const wrap = el('div', 'abs', o.el); box(wrap, 1491, 706, 375, 245, 25); Object.assign(wrap.style, { overflow: 'hidden', boxSizing: 'border-box', border: '7px solid #707176', background: '#707176' });
-  const v = vid(wrap, 'latent', 0, 0, 361, 231, 18); o.vids.push(v);
+// 15 latent space: the room on the screen is the room in the film beside it
+{ const o = slide(14), R = o.root, lap = laptopOf(o), S = live(lap.media, 1920, 1080); o.keys = ['parents', 'sampler', 'chefs']; S.set('parents');
+  const inset = named(R, 'media · jordan brand'); R.appendChild(inset); Object.assign(inset.style, { left: '1491px', top: '706px' });
+  const v = film(o, inset, 'latent'); floatUp(o, [inset], wide(R, 372));
   const ck = clock(v, 9);
-  o.enter.push(() => { v.playbackRate = 0.6; ck.reset(); });
+  o.enter.push(() => { v.playbackRate = 0.5; ck.reset(); });
   runner(o, async w => {
-    v.playbackRate = 0.6;
+    v.playbackRate = 0.5;
     const until = async s => { while (ck.now() < s) await w(50); };
-    S.to('parents'); await w(2400); await S.press(w, 'call me');
-    await until(2.9); S.to('sampler'); await w(2000); await S.press(w, 'together');
-    await until(5.9); S.to('chefs'); await w(2000); await S.press(w, 'whole chickens');
+    S.to('parents'); const h = S.holdBack(/^her last bottle was at 11:35/); await w(2200); await S.say(w, h, 0); await w(900); await S.press(w, 'call me');
+    await until(2.95); S.to('sampler'); await w(2600); await S.press(w, 'together');
+    await until(5.95); S.to('chefs'); await w(2600); await S.move(w, 'whole chickens');
     while (ck.now() > 5.5) await w(60);
     S.rest();
   });
 }
 
 // 16 film: storyboard, the shot list and the script, then the edit, each in step with its shot of the crew
-{ const o = laptopSlide('16', 'ways of seeing · the film', 737, 247, 'story'); const S = o.S; o.keys = ['story', 'shoot', 'edit'];
-  box(el('div', 'abs floor', o.el), 1491, 1028, 372, 20);
-  const film = media(o, 'film', 1491, 711, 375, 245, 25, { boxSizing: 'border-box', border: '7px solid #707176', background: '#707176', zIndex: 6 });
-  const ck = clock(film, 18);
+{ const o = slide(15), R = o.root, lap = laptopOf(o), S = live(lap.media, 1920, 1080); o.keys = ['story', 'shoot', 'edit']; S.set('story');
+  const k15 = kit(14), inset = named(k15, 'media · jordan brand'), fb = wide(k15, 372); R.appendChild(fb); R.appendChild(inset); Object.assign(inset.style, { left: '1491px', top: '711px', backgroundImage: 'none', backgroundColor: '#707176' });
+  const filmv = film(o, inset, 'film'); floatUp(o, [inset], fb);
+  const ck = clock(filmv, 18);
   o.enter.push(() => ck.reset());
   runner(o, async w => {
     const until = async s => { while (ck.now() < s) await w(50); };
     S.to('story');
-    await until(1.6); await S.press(w, 'a plate held to the lamp');
-    await until(3.6); await S.press(w, 'a walk past the tower');
-    await until(5.5); await S.press(w, GLOBE);
+    await until(1.8); await S.press(w, 'a plate held to the lamp');
+    await until(4.0); await S.press(w, 'a walk past the tower');
     await until(6); S.to('shoot');
-    await until(8.2); await S.press(w, 'grandma as she starts to talk');
-    await until(10.2); await S.press(w, 'send to crew');
-    await until(11.5); await S.press(w, GLOBE);
+    await until(8.4); await S.press(w, 'grandma as she starts to talk');
+    await until(10.4); await S.press(w, 'send to crew');
     await until(12); S.to('edit');
     // the edit plays: the playhead crosses the timeline and the clock runs
     const head = S.root && [...S.root.querySelectorAll('div')].filter(d => d.style.backgroundColor && /^(4|14)px$/.test(d.style.width) && d.style.position === 'absolute').slice(-2);
     const now = S.find(/^0:16$/);
     let sec = 16; head && head.forEach(h => { h.style.transition = 'translate 1s linear'; });
     S.every(() => { sec = sec >= 59 ? 16 : sec + 1; if (now) now.firstChild.nodeValue = '0:' + String(sec).padStart(2, '0') + ' '; head && head.forEach(h => { h.style.translate = ((sec - 16) * 740 / 60) + 'px 0'; }); }, 1000);
-    await until(13.4); await S.press(w, [1071, 733]);
+    await until(13.6); await S.press(w, [1071, 733]);
     while (ck.now() > 11.5) await w(60);
     S.rest();
   });
 }
 
 // 17 to 21
-[['17', 'slide 11 · business model'], ['18', 'slide 12'], ['19', 'slide 13'], ['20', 'slide 14'], ['21', 'slide 15']].forEach(n => slide(n[0], n[1]));
+{ const o = slide(16); floatUp(o, [named(o.root, 'card'), named(o.root, 'text', 3), ...[0, 1, 2].map(i => named(o.root, 'row', i)), named(o.root, 'divider'), [...o.root.children].find(c => /^every 100,000/.test(c.textContent.trim()))], wide(o.root, 501)); }
+[17, 18, 19, 20].forEach(i => slide(i));
 
-// navigation
-let cur = -1, timer = null;
+// ---- the room the slides play in ----
+let cur = -1, shown = null, timer = null, S0 = 1;
 const count = document.getElementById('count');
-function warm(i) { const o = slides[i]; if (!o) return; o.el.querySelectorAll(':scope > img').forEach(im => { if (im.decode) im.decode().catch(() => {}); });
-  o.keys.forEach(k => (BD[k] ? BD[k].assets : []).forEach(u => { if (!warm.seen.has(u)) { warm.seen.add(u); const im = new Image(); im.src = u; } })); }
+function fit() {
+  const W = WR.clientWidth, H = WR.clientHeight, s = Math.min(W / 1920, H / 1080), ox = (W - 1920 * s) / 2, oy = (H - 1080 * s) / 2; S0 = s;
+  F.style.transform = 'translate(' + ox + 'px, ' + oy + 'px) scale(' + s + ')';
+  Object.assign(SKY.style, { top: oy + 'px', height: 1080 * s + 'px' });
+  SKT.style.height = Math.ceil(oy + 1) + 'px'; Object.assign(SKB.style, { top: Math.floor(oy + 1080 * s - 1) + 'px', height: Math.ceil(oy + 2) + 'px' });
+  Object.assign(RAIN.style, { top: oy + 'px', height: 820 * s + 'px' }); RAIN.width = Math.ceil(W / s); RAIN.height = 820;
+}
+function setSky(o) {
+  const l = el('div', '', SKY); l.style.backgroundImage = o.sky;
+  l.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1300, easing: EASE.camera }).onfinish = () => [...SKY.children].forEach(c => c !== l && c.remove());
+  const cols = o.sky.match(/#[0-9A-Fa-f]{6,8}|rgba?\([^)]*\)/g) || ['#000']; SKT.style.backgroundColor = cols[0]; SKB.style.backgroundColor = cols[cols.length - 1];
+  RAIN.style.opacity = o.rain ? 1 : 0; raining = !!o.rain;
+}
+// rain, faint, falling at an angle, across the whole width
+let raining = false;
+{ const g = RAIN.getContext('2d'), A = 24 * Math.PI / 180, sx = -Math.sin(A), sy = Math.cos(A);
+  const drops = Array.from({ length: 170 }, () => ({ x: Math.random(), y: Math.random() * 820, len: 11 + Math.random() * 13, v: 620 + Math.random() * 380, a: 0.04 + Math.random() * 0.15 }));
+  let last = performance.now();
+  (function loop() { requestAnimationFrame(loop); const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; if (!raining && +getComputedStyle(RAIN).opacity < 0.02) return;
+    const W = RAIN.width + 500; g.clearRect(0, 0, RAIN.width, 820); g.lineCap = 'round'; g.lineWidth = 2; g.strokeStyle = '#fff';
+    for (const d of drops) { d.y += sy * d.v * dt; d.x += sx * d.v * dt / W; if (d.y > 830) { d.y = -30; d.x = Math.random(); } const x = d.x * W; g.globalAlpha = d.a * Math.max(0, 1 - d.y / 800); g.beginPath(); g.moveTo(x, d.y); g.lineTo(x + sx * d.len, d.y + sy * d.len); g.stroke(); } })(); }
+function warm(i) { const o = slides[i]; if (!o) return; [...o.assets, ...o.keys.flatMap(k => BD[k] ? BD[k].assets : [])].forEach(u => { if (!warm.seen.has(u)) { warm.seen.add(u); const im = new Image(); im.src = u; } }); }
 warm.seen = new Set();
+// a slide's pieces recede into the sky together, the sky turns, and the next slide's pieces come out of it one after another
 function go(n) {
   n = Math.max(0, Math.min(slides.length - 1, n));
   if (n === cur) return;
-  const prev = cur; cur = n;
-  clearTimeout(timer);
-  slides.forEach((o, i) => {
-    o.el.classList.toggle('far', Math.abs(i - cur) > 1 && i !== prev);
-    o.el.classList.toggle('cur', i === cur);
-    if (i !== prev && i !== cur) { o.el.style.transition = 'none'; o.el.style.opacity = 0; o.el.style.zIndex = 0; }
-  });
-  const b = slides[cur];
-  if (prev >= 0) {
-    const a = slides[prev];
-    a.el.style.zIndex = 1; b.el.style.zIndex = 2;
-    b.el.style.transition = 'none'; b.el.style.opacity = 0; void b.el.offsetWidth;
-    b.el.style.transition = 'opacity 760ms cubic-bezier(.4,0,.1,1)'; b.el.style.opacity = 1;
-    timer = setTimeout(() => {
-      slides.forEach((o, i) => {
-        if (i !== cur) { o.el.style.transition = 'none'; o.el.style.opacity = 0; o.vids.forEach(v => v.pause()); o.leave.forEach(f => f()); }
-        o.el.classList.toggle('far', Math.abs(i - cur) > 1);
-      });
-    }, 820);
-  } else { b.el.style.zIndex = 2; b.el.style.opacity = 1; }
-  b.vids.forEach(v => play(v, 0)); b.enter.forEach(f => f());
+  cur = n; clearTimeout(timer);
+  const a = shown, b = slides[cur]; setSky(b);
+  if (a && a !== b) { shown = null; a.el.classList.remove('cur'); a.vids.forEach(v => v.pause()); a.leave.forEach(f => f());
+    const an = a.el.animate([{ opacity: 1, scale: 1, filter: 'blur(0px)' }, { opacity: 0, scale: 0.968, filter: 'blur(10px)' }], { duration: 640, easing: EASE.soft, fill: 'forwards' });
+    an.onfinish = () => { an.cancel(); if (shown !== a) a.el.classList.remove('on'); }; }
+  timer = setTimeout(() => {
+    shown = b; b.el.getAnimations().forEach(x => x.cancel()); b.el.classList.add('on', 'cur');
+    const P = [...b.root.children].filter(c => c.style.visibility !== 'hidden'); P.sort((x, y) => (/^text/.test(x.getAttribute('layer-name') || '') ? 0 : 1) - (/^text/.test(y.getAttribute('layer-name') || '') ? 0 : 1));
+    P.forEach((c, i) => arriveEl(c, Math.min(i, 12) * 90, false, true));
+    b.vids.forEach(v => play(v, 0)); b.enter.forEach(f => f());
+  }, a && a !== b ? 520 : 0);
   warm(cur); warm(cur + 1); warm(cur - 1);
   try { history.replaceState(null, '', location.pathname + location.search + '#' + (cur + 1)); } catch (e) {}
   count.textContent = (cur + 1) + ' / ' + slides.length; flash();
@@ -409,10 +420,8 @@ addEventListener('keydown', e => {
   else if (e.key === 'f') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }
   else if (e.key === 'r' && window.toggleNote) window.toggleNote();
 });
-const WR = document.getElementById('wrap');
 WR.addEventListener('click', e => { if (e.clientX < WR.clientWidth * 0.3) go(cur - 1); else go(cur + 1); });
 addEventListener('mousemove', flash);
-function fit() { const W = WR.clientWidth, H = WR.clientHeight, s = Math.min(W / 1920, H / 1080); F.style.transform = 'translate(' + ((W - 1920 * s) / 2) + 'px, ' + ((H - 1080 * s) / 2) + 'px) scale(' + s + ')'; }
 addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); if (window.visualViewport) visualViewport.addEventListener('resize', fit); fit(); setTimeout(fit, 400);
 </script>
 <script src="review.js"></script>
