@@ -21,6 +21,7 @@
   .abs { position: absolute; }
   video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; opacity: 0; }
   video.ready { opacity: 1; }
+  .scene { position: absolute; inset: 0; pointer-events: none; }
   /* everything that floats rises and settles on one clock, at one pace, and its shadow on the floor answers */
   .fl { position: absolute; inset: 0; translate: 0 calc(var(--f, 0) * var(--amp, 12px)); }
   .sh { scale: calc(1 + var(--f, 0) * 0.08) calc(1 + var(--f, 0) * 0.18); }
@@ -60,8 +61,8 @@
 </style>
 </head>
 <body>
-<script src="slides-data.js?v=1221d"></script>
-<script src="boards-data.js?v=1221d"></script>
+<script src="slides-data.js?v=1221f"></script>
+<script src="boards-data.js?v=1221f"></script>
 <div id="wrap"><div id="skyT"></div><div id="skyB"></div><div id="sky"></div><canvas id="rain"></canvas><div id="fit"></div></div>
 <div id="count"></div>
 <div id="rev"><button id="recb" title="record a voice note for this slide (r)"><span class="dot"></span><span id="recl">voice note</span></button><span class="where" id="revw"></span><span class="said" id="revs"></span><input id="revt" placeholder="or type a note, enter to save"><button id="revc" style="display:none">copy notes</button></div>
@@ -69,12 +70,12 @@
 const WR = document.getElementById('wrap'), F = document.getElementById('fit'), SKY = document.getElementById('sky'), SKT = document.getElementById('skyT'), SKB = document.getElementById('skyB'), RAIN = document.getElementById('rain');
 const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cls) e.className = cls; if (parent) parent.appendChild(e); return e; };
 const box = (e, x, y, w, h, r) => { Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); if (r != null) e.style.borderRadius = typeof r === 'number' ? r + 'px' : r; return e; };
-const HOSTED = /github\.io$/.test(location.hostname);
+const HOSTED = /github\.io$/.test(location.hostname) || /[?&]hosted/.test(location.search);
 const STILL = /[?&]still/.test(location.search);
-const VER = '1221d';
+const VER = '1221f';
 const slides = [];
 </script>
-<script src="engine.js?v=1221d"></script>
+<script src="engine.js?v=1221f"></script>
 <script>
 // ---- the slides are the final deck's own code. each helper below finds a piece of a slide by its layer name ----
 const kit = i => parseHTML(SD[i].html);
@@ -107,7 +108,14 @@ function film(o, node, name, style) {
   o.vids.push(v); return v;
 }
 function play(v, from) { try { if (from != null) v.currentTime = from; } catch (e) {} const p = v.play(); if (p && p.catch) p.catch(() => {}); }
-function clock(v, len) { let t0 = performance.now(); return { reset() { t0 = performance.now(); }, now() { return (!v.paused && v.readyState >= 2 && v.currentTime > 0) ? v.currentTime % len : ((performance.now() - t0) / 1000) % len; } }; }
+// a slide's screens run on their own clock and the film beside them follows it, so a film that stalls or loads late never
+// stops the screens, and the two stay in step
+function clock(v, len) {
+  let t0 = performance.now();
+  const now = () => ((performance.now() - t0) / 1000) % len;
+  setInterval(() => { if (STILL || v.paused || v.readyState < 2 || !shown || !shown.vids.includes(v)) return; const d = Math.abs(v.currentTime - now()); if (d > 0.7 && d < len - 0.7) { try { v.currentTime = now(); } catch (e) {} } }, 700);
+  return { reset() { t0 = performance.now() - ((!v.paused && v.readyState >= 2) ? (v.currentTime || 0) : 0) * 1000; }, now };
+}
 // a device's screen, emptied of the picture the slide was drawn with, ready for a live board
 function screenOf(node) { node.textContent = ''; node.style.backgroundImage = 'none'; node.classList.add('screen'); node._w = _px(node.style.width); node._h = _px(node.style.height); return node; }
 function laptopOf(o, root) { root = root || o.root; const media = named(root, 'media · desktop'), g = floatUp(o, [media, named(root, 'mac outline · lid'), named(root, 'mac outline · base')], wide(root, 1142) || wide(root, 1170), AMP.device); g.media = media; return g; }
@@ -161,15 +169,48 @@ const loop = (S, e, frames, ms, o) => { if (!e) return; const a = e.animate(fram
 // 1 title
 { const o = slide(0); floatUp(o, [named(o.root, 'big dipper')], named(o.root, 'Star shadows core'), 14); }
 
-// 2 to 4, our origin. the lines sit at one height across the three, and a picture that two slides share stays where it is
-{ const o = slide(1); const t = [...o.root.children].find(c => c.style.fontSize === '40px'); if (t) t.style.top = '167px';
-  const m = named(o.root, 'douglass at the press'); film(o, m, 'douglass', { filter: 'saturate(113%)' }); floatUp(o, [m], wide(o.root, 450), AMP.film); }
-{ const o = slide(2), R = o.root; const m = named(R, 'calvary as a kid'), d = named(R, 'douglass at the press'); film(o, m, 'kid', { filter: 'saturate(127%)' }); film(o, d, 'douglass', { filter: 'saturate(113%)' });
-  floatUp(o, [m], wide(R, 450, 0), AMP.film); floatUp(o, [d], wide(R, 450, 1), AMP.film); }
+// 2 to 4, our origin. the lines sit at one height across the three. the three slides share their pictures, so each picture is
+// one thing with one film, and it stays on the page across all three: it comes forward from depth when its slide arrives and
+// recedes behind the next one, still playing. nothing is ever swapped for a copy, so nothing can jump between a still and a film
+{ const o = slide(1); const t = [...o.root.children].find(c => c.style.fontSize === '40px'); if (t) t.style.top = '167px'; }
+slide(2);
 { const o = slide(3), R = o.root; const t = [...R.children].find(c => c.textContent.trim() === 'our origin'); if (t) t.style.fontSize = '25px';
-  const h = [...R.children].find(c => c.style.fontSize === '40px'); if (h) h.style.top = '167px';
-  const m = named(R, 'media · an elder'), d = named(R, 'douglass at the press'), c = named(R, 'calvary as a kid'); film(o, m, 'grandma', { filter: 'saturate(125%)' }); film(o, d, 'douglass', { filter: 'saturate(113%)' }); film(o, c, 'kid', { filter: 'saturate(127%)' });
-  floatUp(o, [m], wide(R, 450, 0), AMP.film); floatUp(o, [d], wide(R, 450, 1), AMP.film); floatUp(o, [c], wide(R, 450, 2), AMP.film); }
+  const h = [...R.children].find(c => c.style.fontSize === '40px'); if (h) h.style.top = '167px'; }
+const ORIGIN = (() => {
+  const FIRST = 1, LAST = 3, layer = el('div', 'scene'), S = { vids: [] }; F.insertBefore(layer, F.firstChild);
+  let timers = [], live = false;
+  const barOf = (R, m) => [...R.children].find(c => (c.getAttribute('layer-name') || '') === 'floor bar' && Math.abs(_px(c.style.left) - _px(m.style.left)) < 3);
+  const num = (re, f, d) => { const m = re.exec(f || ''); return m ? +m[1] : d; };
+  const pics = [['douglass at the press', 'douglass', '113%'], ['calvary as a kid', 'kid', '127%'], ['media · an elder', 'grandma', '125%']].map(([name, vid, sat]) => {
+    // how the picture looks on each of the three slides, read from the slides themselves
+    const seen = [FIRST, FIRST + 1, LAST].map(i => { const R = slides[i].root, m = named(R, name); if (!m) return null; const b = barOf(R, m), cs = getComputedStyle(m);
+      return { m, b, look: { op: +cs.opacity, sat: num(/saturate\(([\d.]+)\)/, cs.filter, 1), blur: num(/blur\(([\d.]+)px\)/, cs.filter, 0), bar: b ? +getComputedStyle(b).opacity : 0 } }; });
+    const keep = seen[LAST - FIRST], p = { m: keep.m, b: keep.b, looks: seen.map(x => x && x.look) };
+    seen.forEach(x => { if (x && x !== keep) { x.m.remove(); if (x.b) x.b.remove(); } });
+    p.away = { op: 0, sat: 1, blur: Math.max(4, ...p.looks.filter(Boolean).map(l => l.blur)), bar: 0 };
+    p.b.classList.add('sh'); layer.appendChild(p.b);
+    const g = el('div', 'fl', layer); g.style.setProperty('--amp', AMP.film + 'px'); g.appendChild(p.m);
+    p.v = film(S, p.m, vid, { filter: 'saturate(' + sat + ')' }); p.v.preload = 'auto'; p.v.style.transition = 'opacity 450ms ease';
+    return p; });
+  const put = (p, L, ms) => { const tr = ms ? 'opacity ' + ms + 'ms ' + GENTLE + ', filter ' + ms + 'ms ' + GENTLE : 'none'; p.m.style.transition = tr; p.b.style.transition = tr; void p.m.offsetWidth;
+    p.m.style.opacity = L.op; p.m.style.filter = 'saturate(' + L.sat + ') blur(' + L.blur + 'px)'; p.b.style.opacity = L.bar; p.at = L; };
+  pics.forEach(p => put(p, p.away, 0));
+  const later = (f, ms) => { timers.push(setTimeout(f, ms)); };
+  // to: the slide being shown. wait: how long what is leaving takes, so what comes forward arrives with the rest of its slide
+  function go(to, wait) {
+    timers.forEach(clearTimeout); timers = [];
+    const here = to >= FIRST && to <= LAST; if (!here && !live) return;
+    if (here) { live = true; S.vids.forEach(v => { if (v.paused) play(v); }); }
+    pics.forEach(p => { const L = (here && p.looks[to - FIRST]) || p.away, was = p.at; if (L.op === was.op && L.blur === was.blur && L.bar === was.bar) return;
+      if (L.op < was.op) return put(p, L, L.op ? 1150 : 620);   // receding behind the next picture, or leaving with its slide
+      // coming forward, once its film is moving, so a still never shows first
+      later(() => { const v = p.v; if (was.op > 0 || STILL || v.readyState >= 3) return put(p, L, 1250);
+        let done = false; const run = () => { if (done) return; done = true; put(p, L, 1250); };
+        v.addEventListener('playing', run, { once: true }); v.addEventListener('canplay', run, { once: true }); later(run, 1500); }, wait); });
+    if (!here) later(() => { live = false; S.vids.forEach(v => v.pause()); }, 760);
+  }
+  return { go, pics, vids: S.vids };
+})();
 
 // 5 our philosophy
 { const o = slide(4); const m = named(o.root, 'media · people walking'); film(o, m, 'family'); floatUp(o, [m], wide(o.root, 980), AMP.film);
@@ -484,7 +525,7 @@ let raining = false;
   (function loop() { requestAnimationFrame(loop); const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; if (!raining && +getComputedStyle(RAIN).opacity < 0.02) return;
     const W = RAIN.width + 500; g.clearRect(0, 0, RAIN.width, 820); g.lineCap = 'round'; g.lineWidth = 2; g.strokeStyle = '#fff';
     for (const d of drops) { d.y += sy * d.v * dt; d.x += sx * d.v * dt / W; if (d.y > 830) { d.y = -30; d.x = Math.random(); } const x = d.x * W; g.globalAlpha = d.a * Math.max(0, 1 - d.y / 800); g.beginPath(); g.moveTo(x, d.y); g.lineTo(x + sx * d.len, d.y + sy * d.len); g.stroke(); } })(); }
-function warm(i) { const o = slides[i]; if (!o) return; [...o.assets, ...o.keys.flatMap(k => BD[k] ? BD[k].assets : [])].forEach(u => { if (!warm.seen.has(u)) { warm.seen.add(u); const im = new Image(); im.src = u; } }); }
+function warm(i) { const o = slides[i]; if (!o) return; o.vids.forEach(v => { if (v.preload !== 'auto') v.preload = 'auto'; }); [...o.assets, ...o.keys.flatMap(k => BD[k] ? BD[k].assets : [])].forEach(u => { if (!warm.seen.has(u)) { warm.seen.add(u); const im = new Image(); im.src = u; } }); }
 warm.seen = new Set();
 // the pieces a slide is made of, where they sit right now
 function piecesOf(o) {
@@ -506,6 +547,7 @@ function go(n) {
   if (pending) { clearTimeout(timer); const p = pending; pending = null; p.b.el.classList.remove('on'); p.b.el.style.opacity = ''; p.undo.forEach(a => a && a.cancel()); }
   cur = n;
   const a = shown, b = slides[cur]; setSky(b);
+  ORIGIN.go(cur, !a || a === b ? 0 : 720);
   if (b.reset) b.reset();
   const arrive = list => { const L = together(list); L.sort((x, y) => (x.text ? 0 : 1) - (y.text ? 0 : 1) || x.x - y.x); L.forEach((p, i) => arriveEl(p.el, Math.min(i, 6) * 110, { ms: 1250, blur: 4, ease: GENTLE })); };
   const start = () => { b.enter.forEach(f => f()); };
@@ -524,12 +566,13 @@ function go(n) {
     const screen = a.S && b.S && held.some(pb => pb.el.contains(b.S.el)); if (screen) a.S.park();
     pending = { b, undo };
     timer = setTimeout(() => {
-      pending = null; a.vids.forEach(v => v.pause());
-      held.forEach(pb => { if (Math.abs(pb.op - pb.from.op) > 0.01) pb.el.animate([{ opacity: pb.from.op }, { opacity: pb.op }], { duration: 1400, easing: GENTLE }); });
-      a.el.classList.remove('on'); a.el.getAnimations({ subtree: true }).forEach(x => x.cancel());
-      b.el.style.opacity = ''; shown = b;
-      if (screen) b.S.heldFrom = a.S.bg;
-      arrive(fresh); start();
+      pending = null; a.el.classList.remove('on'); b.el.style.opacity = ''; shown = b;
+      try { a.vids.forEach(v => v.pause());
+        held.forEach(pb => { if (Math.abs(pb.op - pb.from.op) > 0.01) pb.el.animate([{ opacity: pb.from.op }, { opacity: pb.op }], { duration: 1400, easing: GENTLE }); });
+        a.el.getAnimations({ subtree: true }).forEach(x => x.cancel());
+        if (screen) b.S.heldFrom = a.S.bg;
+        arrive(fresh); } catch (e) { console.error(e); }
+      start();
     }, 620 + 100);
   }
   warm(cur); warm(cur + 1); warm(cur - 1);
@@ -548,11 +591,11 @@ addEventListener('keydown', e => {
   else if (e.key === 'f') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }
   else if (e.key === 'r' && window.toggleNote) window.toggleNote();
 });
-WR.addEventListener('click', e => { if (e.clientX < WR.clientWidth * 0.3) go(cur - 1); else go(cur + 1); });
+WR.addEventListener('click', e => { if (e.clientX < WR.clientWidth * 0.12) go(cur - 1); else go(cur + 1); });
 addEventListener('mousemove', flash2);
 addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); if (window.visualViewport) visualViewport.addEventListener('resize', fit); fit(); setTimeout(fit, 400);
 </script>
-<script src="review.js?v=1221d"></script>
+<script src="review.js?v=1221f"></script>
 <script>go(Math.max(0, (parseInt(location.hash.slice(1), 10) || 1) - 1));</script>
 </body>
 </html>

@@ -388,7 +388,8 @@ function runner(o, fn) {
   o.enter.push(() => {
     const t = ++tok;
     const w = ms => new Promise((res, rej) => setTimeout(() => t === tok ? res() : rej('left'), ms));
-    (async () => { try { while (t === tok) await fn(w); } catch (e) { if (e !== 'left') console.error(e); } })();
+    // if a step of a script fails, the script starts its loop over, so a screen never freezes mid-flow
+    (async () => { while (t === tok) { try { await fn(w); } catch (e) { if (e === 'left') return; console.error(e); await sleep(1200); } } })();
   });
   o.leave.push(() => { tok++; });
 }
