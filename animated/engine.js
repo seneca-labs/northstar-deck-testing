@@ -1,43 +1,35 @@
 // The boards run here as their own Paper code. A stage holds one live board inside a device screen and turns it into
-// the next board of a flow the way the product does: whatever two boards share holds still, what leaves recedes all
-// the way out, then what is new arrives from depth, gently. Nothing slides, and the glass carries a small idle drift.
-const EASE = { camera: 'cubic-bezier(.4,0,.1,1)', settle: 'cubic-bezier(.2,0,0,1)', soft: 'cubic-bezier(.4,0,.6,1)', water: 'cubic-bezier(.3,0,.1,1)' };
-const T = { leave: 640, enter: 980, wait: 420, step: 70, sky: 1500 };
+// the next board the way the product does. The frame never goes in and out: north's ring, the globe, the space's name,
+// the toolbar, the composer and the conversation hold still. What leaves recedes all the way out first, and only then
+// does what is new arrive, from depth: opacity and blur, never a slide and never a scale.
+const EASE = { camera: 'cubic-bezier(.4,0,.1,1)', settle: 'cubic-bezier(.2,0,0,1)', soft: 'cubic-bezier(.4,0,.6,1)', water: 'cubic-bezier(.3,0,.1,1)', tactile: 'cubic-bezier(.2,0,0,1)' };
+const T = { leave: 460, enter: 720, gap: 90, step: 42, sky: 1300, turn: 448, unfold: 480, focus: 380, camera: 760 };
 const BD = window.BD || {};
 const _tpl = document.createElement('template');
 const parseHTML = html => { _tpl.innerHTML = html; return document.importNode(_tpl.content.firstElementChild, true); };
 const parseBoard = key => parseHTML(BD[key].html);
-const _sig = n => n.nodeType === 3 ? n.nodeValue : n.outerHTML.replace(/ class="[^"]*"/g, '');
-const _kids = n => [...n.childNodes].filter(c => c.nodeType === 1 || (c.nodeType === 3 && c.nodeValue.trim()));
-const _key = n => n.nodeType === 3 ? '#t' : n.tagName + '|' + (n.getAttribute('layer-name') || '');
-const _abs = n => n.nodeType === 1 && n.style && n.style.position === 'absolute';
 const _px = v => { const f = parseFloat(v); return isNaN(f) ? null : f; };
-const _edges = ['left', 'top', 'right', 'bottom'];
-function _near(x, y) {
-  if (!_abs(x) || !_abs(y)) return true;
-  for (const p of _edges) { const a = _px(x.style[p]), b = _px(y.style[p]); if (a != null && b != null && Math.abs(a - b) > 30) return false; }
-  return true;
-}
-// order-keeping pairing of two child lists: identical nodes anchor, same-named neighbours in the same place pair up
-function _align(A, B) {
-  const n = A.length, m = B.length, sa = A.map(_sig), sb = B.map(_sig), ka = A.map(_key), kb = B.map(_key);
-  const W = (i, j) => sa[i] === sb[j] ? 3 : (ka[i] === kb[j] && _near(A[i], B[j]) ? 1 : 0);
-  const M = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
-  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) { const w = W(i, j); M[i][j] = Math.max(M[i + 1][j], M[i][j + 1], w ? w + M[i + 1][j + 1] : 0); }
-  const out = []; let i = 0, j = 0;
-  while (i < n && j < m) { const w = W(i, j); if (w && M[i][j] === w + M[i + 1][j + 1]) { out.push([i, j, w === 3]); i++; j++; } else if (M[i + 1][j] >= M[i][j + 1]) i++; else j++; }
-  return out;
-}
+const _sig = n => n.outerHTML.replace(/ class="[^"]*"/g, '');
+const _glass = e => !!(e.style && (e.style.backdropFilter || e.style.webkitBackdropFilter));
+const _unit = e => { const sg = e.closest && e.closest('.stage'); return sg ? Math.min(parseFloat(sg.dataset.u), 2.2) : 1; };
+const _rgb = c => (String(c).match(/[\d.]+/g) || [255, 255, 255]).slice(0, 3).map(Number);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const PLACEHOLDER = /^(what's on your mind|something else|find a space, or ask north)$/;
+
 // arriving from depth, and receding into it
-function arriveEl(y, delay, light, deep) {
-  if (y.nodeType !== 1) return;
-  const cs = getComputedStyle(y), f = cs.filter === 'none' ? 'blur(0px)' : cs.filter, sg = y.closest('.stage'), u = sg ? parseFloat(sg.dataset.u) : 1;
-  const from = light ? { opacity: 0 } : { opacity: 0, filter: 'blur(' + (deep ? 13 : 7 * u) + 'px)', scale: deep ? 0.93 : 0.972 }, to = light ? { opacity: cs.opacity } : { opacity: cs.opacity, filter: f, scale: 1 };
-  return y.animate([from, to], { duration: deep ? 1250 : T.enter, delay: delay || 0, easing: EASE.settle, fill: 'backwards' });
+function arriveEl(y, delay, o) {
+  if (!y || y.nodeType !== 1) return null;
+  o = o || {};
+  const cs = getComputedStyle(y), base = cs.filter === 'none' ? '' : cs.filter + ' ', b = (o.blur != null ? o.blur : 6) * _unit(y);
+  const from = { opacity: 0 }, to = { opacity: cs.opacity };
+  if (!o.plain) { from.filter = base + 'blur(' + b + 'px)'; to.filter = base + 'blur(0px)'; }
+  return y.animate([from, to], { duration: o.ms || T.enter, delay: delay || 0, easing: o.ease || EASE.settle, fill: 'backwards' });
 }
-function recedeEl(x, then) {
-  const cs = getComputedStyle(x), sg = x.closest('.stage'), u = sg ? parseFloat(sg.dataset.u) : 1;
-  const a = x.animate([{ opacity: cs.opacity, filter: cs.filter === 'none' ? 'blur(0px)' : cs.filter, scale: 1 }, { opacity: 0, filter: 'blur(' + 7 * u + 'px)', scale: 0.975 }], { duration: T.leave, easing: EASE.soft, fill: 'forwards' });
+function recedeEl(x, then, o) {
+  if (!x || x.nodeType !== 1) { if (then) then(); return null; }
+  o = o || {};
+  const cs = getComputedStyle(x), base = cs.filter === 'none' ? '' : cs.filter + ' ';
+  const a = x.animate([{ opacity: cs.opacity, filter: base + 'blur(0px)' }, { opacity: 0, filter: base + 'blur(' + 6 * _unit(x) + 'px)' }], { duration: o.ms || T.leave, easing: EASE.soft, fill: 'forwards' });
   if (then) a.onfinish = then;
   return a;
 }
@@ -47,12 +39,13 @@ function stage(scr, bw, bh, touch) {
   const st = el('div', 'stage', scr); st.dataset.u = Math.min(u, 2.2);
   Object.assign(st.style, { width: bw + 'px', height: bh + 'px', left: (scr._w - bw * k) / 2 + 'px', top: (scr._h - bh * k) / 2 + 'px', transform: 'scale(' + k + ')' });
   st.style.setProperty('--u', u + 'px');
-  const sky = el('div', 'sky', st), host = el('div', 'host', st), ghosts = el('div', 'ghosts', st), menu = el('div', 'ringmenu', st);
+  const sky = el('div', 'sky', st), host = el('div', 'host', st), over = el('div', 'over', st), meas = el('div', 'meas', st);
   const hand = el('div', 'hand' + (touch ? ' touch' : ''), st);
-  const S = { el: st, k, bw, bh, key: null, root: null, bg: '', ticks: [], hx: bw * 0.6, hy: bh * 0.66 };
+  const S = { el: st, k, bw, bh, key: null, root: null, bg: '', ticks: [], hx: bw * 0.6, hy: bh * 0.66, R: null, queue: [], gen: 0, touch, parked: false, heldFrom: null };
   const kk = () => st.getBoundingClientRect().width / bw || 1;
   const stopTicks = () => { S.ticks.forEach(clearInterval); S.ticks = []; };
   const box = e => { const r = e.getBoundingClientRect(), o = st.getBoundingClientRect(), q = kk(); return { x: (r.left - o.left) / q, y: (r.top - o.top) / q, w: r.width / q, h: r.height / q }; };
+  S.box = box;
 
   function skyTo(bg, instant) {
     if (bg === S.bg) return; S.bg = bg;
@@ -60,100 +53,235 @@ function stage(scr, bw, bh, touch) {
     if (instant) { [...sky.children].forEach(c => c !== l && c.remove()); return; }
     l.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T.sky, easing: EASE.camera }).onfinish = () => [...sky.children].forEach(c => c !== l && c.remove());
   }
-  function float() {
-    if (!S.root) return;
-    let i = 0;
-    for (const c of S.root.children) {
-      const glass = c.style.backdropFilter || c.style.webkitBackdropFilter;
-      if (!glass) continue;
-      if (!c.classList.contains('drift')) {
-        const w = _px(c.style.width) || 0, h = _px(c.style.height) || 0;
-        if (w * h > bw * bh * 0.45) continue;
-        c.classList.add('drift');
-        c.style.setProperty('--dx', (i % 2 ? -1.6 : 1.6) * u + 'px'); c.style.setProperty('--dy', -3.4 * u + 'px'); c.style.setProperty('--dl', (-1.7 * i) + 's');
+
+  // ---- reading a board: which pieces are the frame ----
+  // a toolbar drawn as one row of pills becomes its pills, so every board's toolbar is the same two pieces
+  function hoist(root) {
+    for (const c of [...root.children]) {
+      if (c.tagName.toLowerCase() === 'svg' || _glass(c) || !c.children.length || c.children.length > 3) continue;
+      const kids = [...c.children]; if (!kids.every(_glass)) continue;
+      const cb = box(c); if (cb.h < 56 || cb.h > 84 || cb.y > bh * 0.5) continue;
+      const bs = kids.map(box);
+      kids.forEach((p, i) => { Object.assign(p.style, { position: 'absolute', left: bs[i].x + 'px', top: bs[i].y + 'px' }); root.insertBefore(p, c); });
+      c.remove();
+    }
+  }
+  function markRows(list) { for (const r of list.children) { r._label = !r.style.backgroundColor && box(r).h <= 32; for (const p of r.children) p._label = !p.style.backgroundColor && box(p).h <= 32; } }
+  function roles(root) {
+    const R = { pills: [] };
+    for (const c of root.children) {
+      const b = box(c), txt = c.textContent.trim(), g = _glass(c);
+      if (!R.ring && !c.children.length && b.w <= 34 && b.y < 150 && b.x > bw * 0.8 && (c.style.outlineStyle === 'solid' || c.style.borderStyle === 'solid' || _px(c.style.borderWidth) > 0)) {
+        // a ring drawn with a border is the same ring drawn with an outline
+        if (c.style.outlineStyle !== 'solid') { const t = _px(c.style.borderWidth) || _px(getComputedStyle(c).borderTopWidth) || 5, col = c.style.borderColor || getComputedStyle(c).borderTopColor;
+          Object.assign(c.style, { left: (b.x + t) + 'px', top: (b.y + t) + 'px', width: (b.w - 2 * t) + 'px', height: (b.h - 2 * t) + 'px', border: 'none', outline: t + 'px solid ' + col }); }
+        R.ring = c; continue; }
+      if (b.y < 150 && b.h <= 44 && !g) {
+        if (b.y < 60 && /^\d+:\d\d$/.test(txt)) { R.clock = c; continue; }
+        if (!R.globe && !txt && b.w <= 44 && b.x < bw * 0.25) { R.globe = c; continue; }
+        if (!R.name && txt && (touch || b.x < bw * 0.25)) { R.name = c; continue; }
       }
-      i++;
+      if (Math.abs(b.w - 36) <= 6 && Math.abs(b.h - 5) <= 2) { R.handle = c; continue; }
+      if (g && b.h <= 92 && [...c.querySelectorAll('div')].some(d => !d.children.length && PLACEHOLDER.test(d.textContent.trim()))) { R.composer = c; continue; }
+      if (c.style.maskImage && c.style.flexDirection === 'column' && b.w >= 380 && b.w <= 560 && b.x < bw * 0.3) { if (!R.thread) R.thread = c; continue; }
+      if (g && b.h > 250 && b.w >= 380 && b.w <= 560 && b.x < bw * 0.3 && b.y + b.h > bh * 0.88) { if (!R.chat) R.chat = c; continue; }
+      if (g && b.h >= 56 && b.h <= 84 && b.w >= 110 && b.w <= 760 && b.y < bh * 0.5 && parseFloat(c.style.borderRadius) >= 30) { R.pills.push(c); continue; }
+      if (touch && !g && b.y > bh * 0.82 && b.h >= 56 && b.h <= 84 && b.w >= 300 && c.children.length >= 2) { R.bar = c; continue; }
     }
+    if (!R.thread && R.chat) R.thread = [...R.chat.querySelectorAll('div')].find(d => d.style.maskImage && d.style.flexDirection === 'column') || null;
+    R.pills.sort((a, b) => box(a).x - box(b).x);
+    R.nav = R.pills.find(p => p.children.length === 3 && Math.abs(box(p).w - 174) < 16) || null;
+    R.tools = R.nav ? R.pills.filter(p => p !== R.nav && Math.abs(box(p).y - box(R.nav).y) < 8).pop() || null : null;
+    return R;
   }
-  function leave(x) {
-    if (x.nodeType !== 1) { x.remove(); return; }
-    const b = box(x), cs = getComputedStyle(x);
-    if (!b.w || !b.h) { x.remove(); return; }
-    const g = document.createElement('div'); g.className = 'ghost';
-    Object.assign(g.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px', color: cs.color, font: cs.font, letterSpacing: cs.letterSpacing, textAlign: cs.textAlign });
-    x.remove(); x.classList.remove('drift', 'dim');
-    Object.assign(x.style, { position: 'absolute', left: '0', top: '0', right: 'auto', bottom: 'auto', margin: '0', width: b.w + 'px', height: b.h + 'px', translate: 'none', flex: 'none' });
-    if (/translate/.test(x.style.transform)) x.style.transform = 'none';
-    g.appendChild(x); ghosts.appendChild(g);
-    recedeEl(x, () => g.remove());
+  function prepare(key) {
+    const root = parseBoard(key), bg = root.style.backgroundImage; root.style.backgroundImage = 'none';
+    if (S.dress) S.dress(key, root);
+    meas.textContent = ''; meas.appendChild(root); hoist(root);
+    [...root.children].forEach(c => { c._sig = _sig(c); });
+    const R = roles(root); if (R.thread) markRows(R.thread);
+    return { root, bg, R };
   }
-  function pulse(p) { if (p && p.animate) p.animate([{ opacity: 0.15 }, { opacity: getComputedStyle(p).opacity }], { duration: 620, easing: EASE.water }); }
-  function patch(a, b, depth, ctx) {
-    const A = _kids(a), B = _kids(b), pairs = _align(A, B);
-    const ma = new Set(pairs.map(p => p[0])), mb = new Map(pairs.map(p => [p[1], p]));
-    A.forEach((x, i) => { if (!ma.has(i)) { leave(x); ctx.left++; } });
-    const fresh = [];
-    let ref = null;
-    for (let j = B.length - 1; j >= 0; j--) {
-      const y = B[j], p = mb.get(j);
-      if (p) { const x = A[p[0]]; ref = p[2] ? x : update(x, y, depth, ctx); }
-      else { a.insertBefore(y, ref); fresh.unshift(y); ref = y; }
+  // the work and its side cards float, slowly and together, over their shadows. the frame holds still
+  function float() {
+    if (!S.root || touch) return;
+    const R = S.R, frame = new Set([R.ring, R.globe, R.name, R.composer, R.handle, R.chat, R.thread, ...R.pills].filter(Boolean));
+    for (const c of S.root.children) {
+      if (frame.has(c) || c.classList.contains('bf') || c.classList.contains('bs') || c._still) continue;
+      const b = box(c); if (b.w * b.h > bw * bh * 0.8) continue;
+      c.classList.add(/blur\(/.test(c.style.filter) && !c.children.length && b.h <= 44 ? 'bs' : 'bf');
     }
-    fresh.forEach(y => ctx.fresh.push([y, fresh.length > 14]));
-  }
-  function update(x, y, depth, ctx) {
-    if (x.nodeType !== y.nodeType) { x.parentNode.insertBefore(y, x); x.nodeType === 1 ? leave(x) : x.remove(); ctx.fresh.push([y, false]); return y; }
-    if (x.nodeType === 3) { if (x.nodeValue !== y.nodeValue) { x.nodeValue = y.nodeValue; pulse(x.parentNode); } return x; }
-    if (x.tagName.toLowerCase() === 'svg' || x.namespaceURI !== 'http://www.w3.org/1999/xhtml' || depth > 8) { x.parentNode.insertBefore(y, x); leave(x); ctx.left++; ctx.fresh.push([y, false]); return y; }
-    const sx = x.getAttribute('style'), sy = y.getAttribute('style');
-    if (sx !== sy) {
-      const keep = ['--dx', '--dy', '--dl'].map(v => [v, x.style.getPropertyValue(v)]);
-      // a piece that two boards share stays exactly where it is, even if the boards drew it a few pixels apart
-      const hold = _abs(x) && _abs(y) ? _edges.map(p => [p, x.style[p]]) : [];
-      x.classList.add('mv'); x.setAttribute('style', sy || ''); keep.forEach(([v, val]) => val && x.style.setProperty(v, val));
-      hold.forEach(([p, v]) => { if (v && x.style[p] && _px(v) != null) x.style[p] = v; });
-      setTimeout(() => x.classList.remove('mv'), 900);
-    }
-    const ln = y.getAttribute('layer-name'); if (ln != null) x.setAttribute('layer-name', ln);
-    patch(x, y, depth + 1, ctx);
-    return x;
   }
 
-  S.set = (key, arriving) => {
-    stopTicks(); host.textContent = ''; ghosts.textContent = ''; menu.textContent = ''; menu.classList.remove('open');
-    const root = parseBoard(key); skyTo(root.style.backgroundImage, true); root.style.backgroundImage = 'none';
-    if (S.dress) S.dress(key, root);
-    host.appendChild(root); S.root = root; S.key = key; float();
-    if (arriving) [...root.children].forEach((c, i) => arriveEl(c, 120 + Math.min(i, 14) * T.step));
+  // ---- the conversation ----
+  // rows are held back from a thread and come in turn by turn. a row that holds a question and its answer splits in two
+  function holdRows(list, pats, end) {
+    const rows = [...list.children], atoms = [];
+    rows.forEach((r, i) => {
+      const parts = (r.children.length > 1 && !r.style.backgroundColor && r.style.flexDirection === 'column') ? [...r.children] : null;
+      if (parts && parts.some(p => p.style.backgroundColor) ) parts.forEach((p, j) => atoms.push({ row: r, part: p, text: p.textContent.trim(), label: p._label, first: j === 0 }));
+      else atoms.push({ row: r, part: null, text: r.textContent.trim(), label: r._label, first: true });
+    });
+    const starts = [];
+    for (const p of pats) { let i = atoms.findIndex((a, n) => p.test(a.text) && !starts.includes(n)); if (i < 0) continue; if (i > 0 && atoms[i - 1].label) i--; starts.push(i); }
+    if (!starts.length) return [];
+    starts.sort((a, b) => a - b);
+    let stop = atoms.length;
+    if (end) { const e = atoms.findIndex((a, n) => n > starts[0] && end.test(a.text)); if (e >= 0) stop = (e > 0 && atoms[e - 1].label) ? e - 1 : e; }
+    const turns = starts.map((s, n) => ({ list, atoms: atoms.slice(s, n + 1 < starts.length ? starts[n + 1] : stop) }));
+    for (let i = starts[0]; i < stop; i++) { const a = atoms[i]; if (a.part) a.part.remove(); else a.row.remove(); }
+    rows.forEach(r => { if (r.parentNode === list && r.children.length === 0 && !r.textContent.trim()) { r._empty = true; r.remove(); } });
+    return turns;
+  }
+  function addRows(list, add) {
+    const kids = [...list.children], before = kids.map(c => c.getBoundingClientRect().top), q = kk(), fresh = [];
+    add(fresh);
+    kids.forEach((c, i) => { if (!c.isConnected) return; const d = (before[i] - c.getBoundingClientRect().top) / q; if (Math.abs(d) > 0.5) c.animate([{ translate: '0 ' + d + 'px' }, { translate: '0 0' }], { duration: T.turn, easing: EASE.water }); });
+    fresh.forEach((e, i) => arriveEl(e, 110 + i * 70, { ms: T.turn, ease: EASE.water }));
+    while (list.children.length > 16) list.firstElementChild.remove();
+  }
+  const playTurn = turn => addRows(turn.list, fresh => turn.atoms.forEach(a => { if (a.part) { if (!a.row.isConnected) turn.list.appendChild(a.row); a.row.appendChild(a.part); fresh.push(a.part); } else { turn.list.appendChild(a.row); fresh.push(a.row); } }));
+  const listOf = pat => { if (S.R && S.R.thread) return S.R.thread; let n = S.find(pat); while (n && n.parentNode && n.parentNode !== S.root && n.parentNode.children.length < 3) n = n.parentNode; return n ? n.parentNode : null; };
+  S.hold = (...pats) => { const l = listOf(pats[0]); if (!l) return S; if (l !== (S.R && S.R.thread)) markRows(l); S.queue = S.queue.concat(holdRows(l, pats)); return S; };
+  // turns from another board's conversation, to be said here, so one conversation runs across the screens of a space
+  S.lend = (key, pats, end) => { const N = prepare(key); if (N.R.thread && S.R && S.R.thread) { const t = holdRows(N.R.thread, pats, end); t.forEach(x => { x.list = S.R.thread; }); S.queue = S.queue.concat(t); } meas.textContent = ''; return S; };
+  S.type = async (w, text) => {
+    const c = (S.R && S.R.composer && [...S.R.composer.querySelectorAll('div')].find(d => !d.children.length && PLACEHOLDER.test(d.textContent.trim()))) || S.find(PLACEHOLDER);
+    if (!c) return;
+    const ph = c.textContent, col = c.style.color;
+    const send = S.R && S.R.composer && S.R.composer.contains(c) && S.R.composer.lastElementChild;
+    await S.move(w, send && send !== c ? send : c, true);
+    c.style.color = 'rgb(' + _rgb(getComputedStyle(c).color).join(',') + ')'; c.textContent = '';
+    for (const ch of text) { c.textContent += ch; await w(24 + Math.random() * 32); }
+    await w(360);
+    c.textContent = ph; c.style.color = col;
+  };
+  S.say = async (w, typed) => {
+    const turn = S.queue.shift(); if (!turn) return;
+    if (typed) await S.type(w, typed);
+    playTurn(turn);
+    await w(T.turn + 180);
+  };
+  S.drop = pat => { const l = S.R && S.R.thread; if (!l) return; const r = [...l.children].find(c => pat.test(c.textContent.trim())); if (r) addRows(l, () => r.remove()); };
+
+  // ---- one board ----
+  S.set = (key, arriving, opt) => {
+    opt = opt || {}; S.gen++; stopTicks(); S.parked = false; host.textContent = ''; over.textContent = '';
+    const N = prepare(key), from = S.heldFrom; S.heldFrom = null;
+    if (from != null && from !== N.bg) { skyTo(from, true); skyTo(N.bg); } else skyTo(N.bg, true);
+    host.appendChild(N.root); S.root = N.root; S.key = key; S.R = N.R; S.queue = [];
+    if (opt.hold && S.R.thread) S.queue = holdRows(S.R.thread, opt.hold);
+    float();
+    if (arriving) { const still = from != null ? new Set([S.R.ring, S.R.globe]) : new Set(); let i = 0; [...S.root.children].forEach(c => { if (!still.has(c)) arriveEl(c, 80 + Math.min(i++, 10) * T.step); }); }
     return S;
   };
   // an empty room in a colorway: the sky and nothing on it yet
-  S.clear = key => { stopTicks(); host.textContent = ''; ghosts.textContent = ''; menu.textContent = ''; S.root = null; S.key = null; if (key) skyTo(parseBoard(key).style.backgroundImage, true); return S; };
-  // turn the board on the stage into another one
-  S.to = key => {
-    if (!S.root) return S.set(key, true);
+  S.clear = key => { S.gen++; stopTicks(); host.textContent = ''; over.textContent = ''; S.root = null; S.key = null; S.R = null; S.queue = []; S.parked = false; if (key) skyTo(parseBoard(key).style.backgroundImage, true); return S; };
+  // the screen's contents recede while the slide around them changes. the ring and the globe stay
+  S.park = () => { if (!S.root) return; S.gen++; stopTicks(); S.parked = true; hand.style.opacity = 0; const keep = new Set([S.R.ring, S.R.globe].filter(Boolean)); [...S.root.children].forEach(c => { if (!keep.has(c)) recedeEl(c, null, { ms: 520 }); }); [...over.children].forEach(c => recedeEl(c, null, { ms: 300 })); };
+  S.open = async (key, opt) => { if (!S.root || S.parked) S.set(key, true, opt); else if (S.key !== key) await S.to(key, opt); else if (opt && opt.hold && S.R.thread && !S.queue.length) S.queue = holdRows(S.R.thread, opt.hold); return S; };
+
+  // ---- turning one board into another ----
+  const dist = (x, y) => { const a = box(x), b = box(y); return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)); };
+  function restyle(x, y, hold) {
+    const sy = y.getAttribute('style') || ''; if ((x.getAttribute('style') || '') === sy) return;
+    const keep = hold ? ['left', 'top', 'right', 'bottom', 'width', 'height'].map(p => [p, x.style[p]]) : [];
+    x.classList.add('mv'); x.setAttribute('style', sy); keep.forEach(([p, v]) => { if (v) x.style[p] = v; });
+    setTimeout(() => x.classList.remove('mv'), 900);
+  }
+  // what differs inside a piece both boards keep: whole contents, single children, or just the look
+  function plan(x, y, depth, out) {
+    if (x.innerHTML === y.innerHTML) return;
+    const A = [...x.children], B = [...y.children];
+    if (!A.length || !B.length) { out.push({ self: x, src: y }); return; }
+    if (A.length !== B.length || depth > 3) { out.push({ all: x, src: y }); return; }
+    A.forEach((a, i) => { const b = B[i]; if (_sig(a) === _sig(b)) return;
+      if (a.tagName === b.tagName && a.tagName.toLowerCase() !== 'svg' && a.children.length && b.children.length) { out.push({ look: a, src: b }); plan(a, b, depth + 1, out); }
+      else if (a.tagName === b.tagName && a.innerHTML === b.innerHTML) out.push({ look: a, src: b });
+      else out.push({ one: a, src: b }); });
+  }
+  const fadeOut = e => { const a = e.animate([{ opacity: getComputedStyle(e).opacity }, { opacity: 0 }], { duration: 300, easing: EASE.soft, fill: 'forwards' }); return a; };
+  S.to = async (key, opt) => {
+    opt = opt || {};
+    if (!S.root || S.parked) { S.set(key, true, opt); return S; }
     if (key === S.key) return S;
-    stopTicks(); S.undim();
-    const next = parseBoard(key); skyTo(next.style.backgroundImage); next.style.backgroundImage = 'none';
-    if (S.dress) S.dress(key, next);
-    const ctx = { fresh: [], left: 0 };
-    patch(S.root, next, 0, ctx);
-    const wait = ctx.left ? T.wait : 60;
-    ctx.fresh.forEach(([y, many], i) => arriveEl(y, wait + Math.min(i, 14) * T.step, many));
-    S.root.setAttribute('style', next.getAttribute('style')); S.root.setAttribute('layer-name', next.getAttribute('layer-name') || '');
-    S.key = key; float();
+    const gen = ++S.gen; stopTicks();
+    const N = prepare(key), A = S.R, B = N.R, same = !opt.space;
+    skyTo(N.bg);
+    const pairs = [], top = (e, r) => e && e.parentNode === r;
+    ['ring', 'globe', 'name', 'clock', 'composer', 'handle', 'bar', 'chat', 'nav', 'tools'].forEach(r => { if (top(A[r], S.root) && top(B[r], N.root)) pairs.push([A[r], B[r], r]); });
+    const talk = same && top(A.thread, S.root) && top(B.thread, N.root);
+    if (talk) pairs.push([A.thread, B.thread, 'thread']);
+    const usedA = new Set(pairs.map(p => p[0])), usedB = new Set(pairs.map(p => p[1])), bySig = new Map();
+    [...S.root.children].forEach(x => { if (usedA.has(x)) return; const s = x._sig || _sig(x); if (!bySig.has(s)) bySig.set(s, []); bySig.get(s).push(x); });
+    [...N.root.children].forEach(y => { if (usedB.has(y)) return; const l = bySig.get(y._sig || _sig(y)); if (l && l.length) { const x = l.shift(); pairs.push([x, y, 'same']); usedA.add(x); usedB.add(y); } });
+    const uniq = (root, used) => { const m = new Map(); [...root.children].forEach(c => { if (used.has(c)) return; const n = c.getAttribute('layer-name'); if (n) m.set(n, m.has(n) ? null : c); }); return m; };
+    const na = uniq(S.root, usedA), nb = uniq(N.root, usedB);
+    nb.forEach((y, n) => { const x = na.get(n); if (x && y && x.tagName === y.tagName) { pairs.push([x, y, 'named']); usedA.add(x); usedB.add(y); } });
+    const geo = c => c.tagName + '|' + ['left', 'top', 'width', 'height', 'backgroundColor'].map(p => c.style[p]).join('|') + '|' + (c.style.backgroundImage || '').slice(0, 90);
+    const ga = new Map(); [...S.root.children].forEach(x => { if (!usedA.has(x) && x.children.length && _px(x.style.width)) ga.set(geo(x), x); });
+    [...N.root.children].forEach(y => { if (usedB.has(y) || !y.children.length) return; const x = ga.get(geo(y)); if (x && !usedA.has(x)) { pairs.push([x, y, 'box']); usedA.add(x); usedB.add(y); } });
+    const leaving = [...S.root.children].filter(x => !usedA.has(x)), fresh = [...N.root.children].filter(y => !usedB.has(y));
+    // first, everything that is going leaves, completely
+    const plans = [], fades = [];
+    pairs.forEach(([x, y, r]) => { if (r === 'same' || r === 'thread') return; const pl = []; plan(x, y, 0, pl); if (!pl.length) return; plans.push(pl);
+      pl.forEach(p => { if (p.self) fades.push(fadeOut(p.self)); else if (p.all) [...p.all.children].forEach(c => fades.push(fadeOut(c))); else if (p.one) fades.push(fadeOut(p.one)); }); });
+    [...over.children].forEach(c => recedeEl(c, () => c.remove(), { ms: 300 }));
+    leaving.forEach(x => recedeEl(x));
+    if (leaving.length || fades.length) await sleep(T.leave + T.gap);
+    if (gen !== S.gen) return S;
+    // then the screen is the next one: what holds takes its new look, what is new arrives
+    leaving.forEach(x => x.remove());
+    [...S.root.children].forEach(c => c.classList.remove('dim'));
+    const navHeld = top(A.nav, S.root) && top(B.nav, N.root) && same && dist(A.nav, B.nav) <= 64, navBox = navHeld ? box(A.nav) : null, bn = navHeld ? box(B.nav) : null, bt = navHeld && B.tools ? box(B.tools) : null;
+    const pill = (x, y, to) => { const f = box(x); x.setAttribute('style', y.getAttribute('style') || ''); x.style.left = to.x + 'px'; x.style.top = to.y + 'px';
+      if (Math.abs(f.x - to.x) > 0.5 || Math.abs(f.y - to.y) > 0.5 || Math.abs(f.w - to.w) > 0.5) x.animate([{ left: f.x + 'px', top: f.y + 'px', width: f.w + 'px' }, { left: to.x + 'px', top: to.y + 'px', width: to.w + 'px' }], { duration: T.camera, easing: EASE.camera }); };
+    pairs.forEach(([x, y, r]) => {
+      if (r === 'same' || r === 'thread' && false) return;
+      if (r === 'nav') { const t = box(y); pill(x, y, navHeld ? { x: navBox.x, y: navBox.y, w: t.w } : t); return; }
+      if (r === 'tools') { const t = box(y), n = top(B.nav, N.root) ? box(B.nav) : null; pill(x, y, navHeld && n ? { x: navBox.x - (n.x - t.x), y: navBox.y + (t.y - n.y), w: t.w } : t); return; }
+      if (r === 'named') { restyle(x, y, false); return; }
+      restyle(x, y, same || dist(x, y) <= 40);
+    });
+    fades.forEach(a => a.cancel());
+    plans.forEach(pl => pl.forEach(p => {
+      if (p.self) { p.self.innerHTML = p.src.innerHTML; arriveEl(p.self, 0, { ms: 520, plain: true }); }
+      else if (p.all) { p.all.replaceChildren(...p.src.childNodes); [...p.all.children].forEach((c, i) => arriveEl(c, i * 24, { ms: 480, plain: true })); }
+      else if (p.one) { p.one.replaceWith(p.src); arriveEl(p.src, 0, { ms: 480, plain: true }); }
+      else if (p.look) { p.look.classList.add('mv'); p.look.setAttribute('style', p.src.getAttribute('style') || ''); const e = p.look; setTimeout(() => e.classList.remove('mv'), 900); }
+    }));
+    // one conversation: the thread keeps what was said, and what this screen adds waits its turn
+    S.queue = [];
+    if (talk) {
+      const X = A.thread, Y = B.thread, norm = r => r.textContent.trim().replace(/\s+/g, ' '), have = new Set([...X.children].map(norm)), ty = box(Y).y;
+      [...Y.children].forEach(r => { if (have.has(norm(r)) || box(r).y < ty - 4 || (opt.skip && opt.skip.some(p => p.test(r.textContent.trim())))) r.remove(); });
+      if (opt.drop) opt.drop.forEach(p => S.drop(p));
+      const t = opt.hold ? holdRows(Y, opt.hold) : []; t.forEach(x => { x.list = X; });
+      const now = [...Y.children]; if (now.length) addRows(X, f => now.forEach(r => { X.appendChild(r); f.push(r); }));
+      S.queue = t;
+    }
+    // every piece takes the depth the new board draws it at, whichever board it came from
+    const map = new Map(pairs.map(p => [p[1], p[0]])), order = [...N.root.children];
+    order.forEach((y, i) => { const e = map.get(y) || y; if (!map.has(y)) S.root.appendChild(y); e._sig = y._sig; e.style.zIndex = i + 1; });
+    S.root.setAttribute('style', N.root.getAttribute('style')); S.root.setAttribute('layer-name', N.root.getAttribute('layer-name') || '');
+    meas.textContent = ''; S.key = key;
+    const R = roles(S.root); if (talk) R.thread = A.thread; else if (R.thread) markRows(R.thread);
+    S.R = R;
+    if (!talk && opt.hold && R.thread) S.queue = holdRows(R.thread, opt.hold);
+    fresh.forEach((y, i) => arriveEl(y, Math.min(i, 9) * T.step));
+    float();
     return S;
   };
+
+  // ---- finding things, and the hand ----
   // the smallest element whose text is exactly this (or matches a pattern)
   S.find = (t, nth) => {
     if (!S.root) return null;
     const ok = s => t instanceof RegExp ? t.test(s) : s === t, hit = [];
-    const w = document.createTreeWalker(S.root, NodeFilter.SHOW_ELEMENT);
-    for (let n = w.nextNode(); n; n = w.nextNode()) if (ok(n.textContent.trim()) && ![...n.children].some(c => ok(c.textContent.trim()))) hit.push(n);
+    for (const base of [S.root, over]) { const w = document.createTreeWalker(base, NodeFilter.SHOW_ELEMENT); for (let n = w.nextNode(); n; n = w.nextNode()) if (ok(n.textContent.trim()) && ![...n.children].some(c => ok(c.textContent.trim()))) hit.push(n); }
     return hit[nth || 0] || null;
   };
   S.center = e => { const b = box(e); return [b.x + b.w / 2, b.y + b.h / 2]; };
-  S.box = box;
   const where = t => Array.isArray(t) ? t : (typeof t === 'string' || t instanceof RegExp) ? (S.find(t) ? S.center(S.find(t)) : null) : t && t.nodeType ? S.center(t) : null;
   // the hand is north's ring: it travels to a control, rests on it, and presses
   S.move = async (w, target, quick) => {
@@ -164,94 +292,80 @@ function stage(scr, bw, bh, touch) {
     await w(ms + (touch ? 300 : quick ? 120 : 260));
     return p;
   };
+  const tap = p => { hand.animate([{ scale: 1 }, { scale: 0.72 }, { scale: 1 }], { duration: 360, easing: 'ease-out' });
+    const ring = el('div', 'ripple', st); ring.style.left = p[0] + 'px'; ring.style.top = p[1] + 'px';
+    ring.animate([{ scale: 0.35, opacity: 0.5 }, { scale: 1, opacity: 0 }], { duration: 620, easing: 'ease-out' }).onfinish = () => ring.remove(); };
   S.press = async (w, target, opt) => {
     const p = await S.move(w, target); if (!p) return;
-    hand.animate([{ scale: 1 }, { scale: 0.72 }, { scale: 1 }], { duration: 360, easing: 'ease-out' });
-    const ring = el('div', 'ripple', st); ring.style.left = p[0] + 'px'; ring.style.top = p[1] + 'px';
-    ring.animate([{ scale: 0.35, opacity: 0.5 }, { scale: 1, opacity: 0 }], { duration: 620, easing: 'ease-out' }).onfinish = () => ring.remove();
+    tap(p);
     await w(opt && opt.hold != null ? opt.hold : 320);
     if (touch) hand.style.opacity = 0;
   };
   S.rest = () => { hand.style.opacity = 0; };
-  // carrying something across the board: a copy of it travels with the hand and settles where it is dropped
-  S.drag = async (w, from, to) => {
-    const e = from && from.nodeType ? from : S.find(from), p = e && await S.move(w, e); if (!p) return;
-    const b = box(e), g = e.cloneNode(true);
-    Object.assign(g.style, { position: 'absolute', left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px', margin: '0', zIndex: 5, transition: 'translate 1300ms ' + EASE.water + ', scale 1300ms ' + EASE.water + ', opacity 500ms ease' });
-    ghosts.appendChild(g); hand.animate([{ scale: 1 }, { scale: 0.78 }], { duration: 220, fill: 'forwards' });
-    await w(260);
-    const q = where(to); g.style.translate = (q[0] - p[0]) + 'px ' + (q[1] - p[1]) + 'px'; g.style.scale = 0.8;
-    hand.style.transition = 'translate 1300ms ' + EASE.water; hand.style.translate = q[0] + 'px ' + q[1] + 'px'; S.hx = q[0]; S.hy = q[1];
-    await w(1420); hand.animate([{ scale: 0.78 }, { scale: 1 }], { duration: 260, fill: 'forwards' });
-    g.style.opacity = 0; setTimeout(() => g.remove(), 520);
-  };
-  // the ring's trail: north's ring unfolds the other spaces bare beneath it while the room behind blurs to 30 percent,
-  // the hand rests on one, and that space arrives
-  S.ringEl = () => S.root && [...S.root.children].find(c => c.style.outlineStyle === 'solid' && _px(c.style.width) <= 24 && _px(c.style.top) < 140);
-  S.undim = () => { if (S.root) [...S.root.children].forEach(c => c.classList.remove('dim')); menu.classList.remove('open'); };
-  S.ringTo = async (w, rows, pick, key) => {
-    const r = S.ringEl(); if (!r) { S.to(key); return; }
+
+  // ---- focus: the room behind softens to blur at 30 percent while something is open over it ----
+  const toolRGB = () => { const e = S.R && (S.R.nav || S.R.composer || S.R.tools || S.R.bar); return _rgb(e ? getComputedStyle(e).backgroundColor : 'rgb(75,96,124)'); };
+  const tint = (rgb, t) => 'rgb(' + rgb.map(v => Math.round(v + (255 - v) * t)).join(',') + ')';
+  const focus = keep => { [...S.root.children].forEach(c => { if (!keep.has(c)) c.classList.add('dim'); }); };
+  S.undim = () => { if (S.root) [...S.root.children].forEach(c => c.classList.remove('dim')); };
+  const thumbs = {};
+  const thumbOf = key => { if (thumbs[key]) return thumbs[key]; const r = parseBoard(key); let best = null, area = 0;
+    r.querySelectorAll('div').forEach(d => { const m = /url\(([^)]+)\)/.exec(d.style.backgroundImage || ''); const a = (_px(d.style.width) || 0) * (_px(d.style.height) || 0); if (m && a > area && a < bw * bh * 0.7) { area = a; best = m[1].replace(/["']/g, ''); } });
+    return thumbs[key] = best ? 'background-image:url(' + best + ');background-position:50% 30%;background-size:cover' : 'background-image:' + r.style.backgroundImage; };
+  // north's ring opens its list bare over the room: where you have been today, a picture, what it was, and the space
+  S.ringTo = async (w, rows, pick, key, opt) => {
+    const r = S.R && S.R.ring; if (!r) { await S.to(key, opt); return; }
     await S.move(w, r);
-    const b = box(r), oc = (getComputedStyle(r).outlineColor.match(/[\d.]+/g) || [255, 255, 255]).slice(0, 3), ink = 'rgb(' + oc.join(',') + ')';
-    menu.textContent = ''; Object.assign(menu.style, { right: (bw - (b.x + b.w)) - 14 + 'px', top: b.y + b.h + 22 + 'px', color: ink });
-    rows.forEach((t, i) => { const row = el('div', 'barerow', menu); row.style.transitionDelay = (i * 46) + 'ms'; el('span', 'sw', row); el('span', '', row).textContent = t[0]; if (t[1]) el('span', 'sub', row).textContent = '· ' + t[1]; });
-    [...S.root.children].forEach(c => { if (c !== r) c.classList.add('dim'); });
-    void menu.offsetWidth; menu.classList.add('open');
-    await w(950);
-    const row = menu.children[pick]; await S.move(w, row); row.classList.add('hover'); await w(420);
-    hand.animate([{ scale: 1 }, { scale: 0.72 }, { scale: 1 }], { duration: 360, easing: 'ease-out' }); row.classList.add('picked');
-    await w(380);
-    S.to(key);
+    const b = box(r), oc = getComputedStyle(r).outlineColor, ink = 'rgb(' + _rgb(oc).join(',') + ')', tool = toolRGB();
+    const oc0 = r.style.outlineColor; r.style.transition = 'outline-color 180ms ease'; r.style.outlineColor = ink;
+    const chev = '<svg width="18" height="18" viewBox="0 0 18 18" style="display:inline-block;flex-shrink:0;opacity:.75"><path d="M7 4l5 5-5 5" fill="none" stroke="' + ink + '" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const row = t => '<div class="rrow" style="align-items:center;border-radius:32px;box-sizing:border-box;display:flex;flex-shrink:0;gap:12px;height:64px;padding-left:8px;padding-right:16px;transition:background-color 180ms ' + EASE.tactile + '"><div style="' + (t[2] ? thumbOf(t[2]) : 'background-color:#FFFFFF40') + ';border-radius:24px;box-sizing:border-box;flex-shrink:0;height:48px;width:48px"></div><div style="box-sizing:border-box;display:flex;flex-basis:0%;flex-direction:column;flex-grow:1;gap:2px"><div style="color:' + ink + ';font-family:Inter, system-ui;font-size:15px;font-weight:600;line-height:20px">' + t[0] + '</div><div style="color:' + ink + ';opacity:.8;font-family:Inter, system-ui;font-size:12px;font-weight:500;line-height:15px">' + t[1] + '</div></div>' + chev + '</div>';
+    const m = parseHTML('<div style="border-radius:34px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;left:' + (b.x + b.w + 20 - 420) + 'px;padding:14px;position:absolute;top:' + (b.y + b.h + 24) + 'px;width:420px"><div class="rrow" style="align-items:baseline;box-sizing:border-box;display:flex;justify-content:space-between;padding-inline:8px;padding-top:4px"><div style="color:' + ink + ';font-family:Inter, system-ui;font-size:17px;font-weight:600;line-height:22px">today</div></div><div style="border-radius:30px;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;padding:5px">' + rows.map(row).join('') + '</div></div>');
+    over.appendChild(m);
+    focus(new Set([S.R.ring, S.R.globe, S.R.name].filter(Boolean)));
+    const items = [...m.querySelectorAll('.rrow')];
+    items.forEach((e, i) => e.animate([{ opacity: 0, filter: 'blur(5px)' }, { opacity: 1, filter: 'blur(0px)' }], { duration: T.unfold, delay: i * 36, easing: EASE.water, fill: 'backwards' }));
+    await w(1150);
+    const on = items[pick + 1]; await S.move(w, on); on.style.backgroundColor = 'rgb(' + tool.join(',') + ')'; await w(460);
+    tap(S.center(on)); await w(340);
+    m.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: EASE.soft, fill: 'forwards' }).onfinish = () => m.remove();
+    r.style.outlineColor = oc0;
+    await S.to(key, Object.assign({ space: true }, opt));
   };
-  // keep going: the forward chevron is pressed, its pop-up hangs from it over the room blurred to 30 percent, and the
-  // picked row is what the screen turns into
-  const ICON = { cal: 'M5 6.5H19V19.5H5V6.5ZM5 10.5H19M9 4V8M15 4V8', star: 'M12 4.5L14.3 9.3L19.5 10L15.7 13.6L16.6 18.8L12 16.3L7.4 18.8L8.3 13.6L4.5 10L9.7 9.3L12 4.5Z', chair: 'M6.5 10.5V8C6.5 6.9 7.4 6 8.5 6H15.5C16.6 6 17.5 6.9 17.5 8V10.5M4 13C4 11.9 4.9 11 6 11C7.1 11 8 11.9 8 13V14.5H16V13C16 11.9 16.9 11 18 11C19.1 11 20 11.9 20 13V17.5H4V13ZM6.5 17.5V20M17.5 17.5V20' };
-  S.keepGoing = async (w, at, rows, pick, key) => {
-    const pill = [...S.root.children].find(c => { const b = box(c); return c.style.backdropFilter && at[0] > b.x && at[0] < b.x + b.w && at[1] > b.y && at[1] < b.y + b.h; });
-    const rgb = ((pill ? getComputedStyle(pill).backgroundColor : 'rgb(75,96,124)').match(/[\d.]+/g) || [75, 96, 124]).slice(0, 3).map(Number), c = a => 'rgba(' + rgb.join(',') + ',' + a + ')', tint = 'rgb(' + rgb.map(v => Math.round(v + (255 - v) * 0.2)).join(',') + ')';
-    await S.press(w, at);
-    const btn = pill && [...pill.children].find(e => { const b = box(e); return at[0] > b.x && at[0] < b.x + b.w; });
-    if (btn) { btn.style.transition = 'background-color 300ms ease'; btn.style.backgroundColor = tint; btn.style.borderRadius = '999px'; }
-    const chev = '<svg width="18" height="18" viewBox="0 0 18 18" style="flex-shrink:0"><path d="M7 4l5 5-5 5" fill="none" stroke="#FFFFFFB3" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    const row = (r, on) => '<div class="kgrow" style="align-items:center;border-radius:28px;box-sizing:border-box;display:flex;flex-shrink:0;gap:12px;height:56px;padding-left:8px;padding-right:14px;transition:background-color 300ms ease"' + (on ? ' data-pick="1"' : '') + '><div style="align-items:center;background-color:#FFFFFF26;border-radius:20px;display:flex;flex-shrink:0;height:40px;justify-content:center;width:40px"><svg width="18" height="18" viewBox="0 0 24 24"><path d="' + ICON[r[0]] + '" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div style="color:#FFFFFFE6;flex:1 1 0%;font-family:Inter, system-ui;font-size:15px;font-weight:500;line-height:20px">' + r[1] + '</div>' + chev + '</div>';
-    const pop = parseHTML('<div style="-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);background-color:' + c(0.3) + ';border-radius:34px;box-shadow:#FFFFFF33 0px 1px 0px inset;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;left:' + (at[0] - 28) + 'px;padding:14px;position:absolute;top:' + (at[1] + 56) + 'px;width:440px"><div style="background-color:' + c(0.8) + ';border-radius:30px;box-shadow:#FFFFFF40 0px 1px 0px inset;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;padding:5px">' + rows.map((r, i) => row(r, i === pick)).join('') + '</div><div style="align-items:center;background-color:' + c(0.7) + ';border-radius:25px;box-shadow:#FFFFFF40 0px 1px 0px inset;box-sizing:border-box;display:flex;height:50px;padding-left:18px;color:#FFFFFFA6;font-family:Inter, system-ui;font-size:15px;font-weight:500">something else</div></div>');
-    [...S.root.children].forEach(e => { const t = _px(e.style.top), hh = _px(e.style.height) || 30; if (!(t < 150 && hh <= 80) && !(t > 930 && e.style.backdropFilter)) e.classList.add('dim'); });
-    ghosts.appendChild(pop); arriveEl(pop, 80);
-    await w(1500);
-    const on = pop.querySelector('[data-pick]'); await S.move(w, on); on.style.backgroundColor = tint; await w(520);
-    hand.animate([{ scale: 1 }, { scale: 0.72 }, { scale: 1 }], { duration: 360, easing: 'ease-out' });
-    await w(420); recedeEl(pop, () => pop.remove());
-    S.to(key);
-  };
-  // the conversation plays: the question is typed into the composer, sent, and north's answer arrives
-  const rowOf = e => { let n = e; while (n.parentNode && n.parentNode !== S.root && n.parentNode.children.length < 3) n = n.parentNode; return n; };
-  S.holdBack = (...texts) => {
-    const rows = texts.map(t => S.find(t)).filter(Boolean).map(rowOf); if (!rows.length) return null;
-    const list = rows[0].parentNode, first = rows[0], prev = first.previousElementSibling;
-    const lastB = box(rows[rows.length - 1]), H = lastB.y + lastB.h - (prev ? box(prev).y + box(prev).h : box(first).y);
-    rows.forEach(r => { r.style.opacity = 0; });
-    const before = [...list.children].slice(0, [...list.children].indexOf(first));
-    before.forEach(r => { r.style.translate = '0 ' + H + 'px'; });
-    return { rows, before };
-  };
-  S.say = async (w, held, i, typed) => {
-    if (!held || !held.rows[i]) return;
-    const row = held.rows[i];
-    if (typed) {
-      const c = S.find(/^(what's on your mind|something else|find a space, or ask north)$/);
-      if (c) { const ph = c.textContent, op = c.style.opacity, col = c.style.color; await S.move(w, c, true); c.style.opacity = 1; c.style.color = 'inherit'; c.textContent = '';
-        for (const ch of typed) { c.textContent += ch; await w(24 + Math.random() * 36); }
-        await w(460); c.textContent = ph; c.style.opacity = op; c.style.color = col; }
+  // keep going: the forward chevron is pressed and its pop-up unfolds from it, the one drawn on the what's next board,
+  // in this screen's own tool colour. the picked row is what the screen turns into
+  const ICON = { cal: 'M5 6.5H19V19.5H5V6.5ZM5 10.5H19M9 4V8M15 4V8', star: 'M12 4.5L14.3 9.3L19.5 10L15.7 13.6L16.6 18.8L12 16.3L7.4 18.8L8.3 13.6L4.5 10L9.7 9.3L12 4.5Z', chair: 'M6.5 10.5V8C6.5 6.9 7.4 6 8.5 6H15.5C16.6 6 17.5 6.9 17.5 8V10.5M4 13C4 11.9 4.9 11 6 11C7.1 11 8 11.9 8 13V14.5H16V13C16 11.9 16.9 11 18 11C19.1 11 20 11.9 20 13V17.5H4V13ZM6.5 17.5V20', send: 'M5 12H19M13 6L19 12L13 18', sheet: 'M4.5 5.5H19.5V18.5H4.5V5.5ZM4.5 10H19.5M4.5 14.2H19.5M10 5.5V18.5', talk: 'M5 5.5H19C20.1 5.5 21 6.4 21 7.5V15C21 16.1 20.1 17 19 17H12L7.5 20.5V17H5C3.9 17 3 16.1 3 15V7.5C3 6.4 3.9 5.5 5 5.5Z' };
+  S.keepGoing = async (w, rows, pick, key, opt) => {
+    const nav = S.R && S.R.nav; if (!nav) { await S.to(key, opt); return; }
+    const btn = nav.children[1], tool = toolRGB(), hex = '#' + tool.map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase(), lift = tint(tool, 0.27);
+    const tplRoot = parseBoard('briefC'), tpl = [...tplRoot.children].find(c => /send the brief to amy/.test(c.textContent));
+    let html = tpl.outerHTML.replace(/#4B607C/g, hex).replace(/#7E8894/g, lift);
+    const pop = parseHTML(html), track = pop.firstElementChild, rowEls = [...track.children];
+    if (rows) {
+      const plainRow = rowEls[1], lit = rowEls[2];
+      track.textContent = '';
+      rows.forEach((r, i) => { const e = (i === pick ? lit : plainRow).cloneNode(true); e.querySelector('path').setAttribute('d', ICON[r[0]]); [...e.children].find(c => c.tagName === 'DIV' && !c.children.length).textContent = r[1]; track.appendChild(e); });
     }
-    const rest = held.rows.slice(i + 1), b = box(row), last = rest.length ? box(rest[rest.length - 1]) : null, left = last ? (last.y + last.h) - (b.y + b.h) : 0;
-    [...held.before, ...held.rows.slice(0, i + 1)].forEach(r => { r.style.transition = 'translate 760ms ' + EASE.water; r.style.translate = left ? '0 ' + left + 'px' : 'none'; });
-    row.style.opacity = '';
-    arriveEl(row, 180);
-    await w(1000);
+    const all = [...track.children], on = all[pick], onBg = on.style.backgroundColor, onW = [...on.children].find(c => c.tagName === 'DIV' && !c.children.length);
+    on.style.backgroundColor = 'transparent'; on.style.transition = 'background-color 180ms ' + EASE.tactile;
+    await S.press(w, btn);
+    btn.style.transition = 'background-color 180ms ' + EASE.tactile; btn.style.backgroundColor = lift; btn.style.borderRadius = '25px'; btn.querySelectorAll('path').forEach(p => p.setAttribute('stroke', '#FFFFFF'));
+    const bb = box(btn), nb = box(nav);
+    Object.assign(pop.style, { left: Math.max(40, Math.min(bw - 480, bb.x - 7)) + 'px', top: (nb.y + nb.h + 21) + 'px' });
+    over.appendChild(pop);
+    focus(new Set([S.R.ring, S.R.globe, S.R.name, S.R.composer, S.R.handle, ...S.R.pills].filter(Boolean)));
+    pop.animate([{ clipPath: 'inset(0 0 100% 0 round 34px)' }, { clipPath: 'inset(0 0 0% 0 round 34px)' }], { duration: T.unfold, easing: EASE.water, fill: 'backwards' });
+    pop.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T.focus, easing: EASE.soft, fill: 'backwards' });
+    await w(1500);
+    await S.move(w, on); on.style.backgroundColor = onBg; await w(520);
+    tap(S.center(on)); await w(380);
+    pop.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: EASE.soft, fill: 'forwards' }).onfinish = () => pop.remove();
+    await S.to(key, opt);
   };
+
   // a running clock in the board's own text: "0:42" counts down, "16:42" counts up
   S.tick = (t, dir, every) => {
-    const e = S.find(t); if (!e) return;
+    const e = t && t.nodeType ? t : S.find(t); if (!e) return;
     let node = null; const tw = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); for (let n = tw.nextNode(); n; n = tw.nextNode()) if (/\d+:\d\d/.test(n.nodeValue)) { node = n; break; }
     if (!node) return;
     S.ticks.push(setInterval(() => {
