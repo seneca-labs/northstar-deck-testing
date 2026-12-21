@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <title>northstar deck</title>
 <meta name="robots" content="noindex, nofollow">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <style>
   @media (prefers-reduced-motion:reduce){.drift{animation:none!important}}
-  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-  #fit { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; overflow: hidden; background: #000; transform-origin: 50% 50%; }
+  html, body { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }
+  #wrap { position: fixed; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+  #fit { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; background: #000; transform-origin: 0 0; contain: layout paint; }
   .slide { position: absolute; inset: 0; opacity: 0; }
   .slide.far { display: none; }
   .abs { position: absolute; }
@@ -20,8 +21,8 @@
   .fade.show { opacity: 1; }
   .layer { opacity: 0; transform-origin: 0 0; }
   .layer > img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-  .drift { position: absolute; inset: 0; animation: drift 10s ease-in-out infinite; }
-  .drift.rest { animation: none; }
+  .drift { position: absolute; inset: 0; }
+  .slide.cur .layer.live .drift:not(.rest) { animation: drift 10s ease-in-out infinite; }
   .drift > img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   @keyframes drift { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(var(--dx), calc(-1 * var(--dy))); } }
   html { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -36,7 +37,7 @@
 </head>
 <body>
 <script src="boards.js"></script>
-<div id="fit"></div>
+<div id="wrap"><div id="fit"></div></div>
 <div id="count"></div>
 <script>
 const F = document.getElementById('fit');
@@ -90,9 +91,13 @@ function layer(scr, name) {
   return L;
 }
 const tr = (p, css) => { p.el.style.transition = css; };
-function show(p) { if (!p) return; tr(p, 'none'); p.el.style.opacity = 1; p.el.style.filter = 'none'; }
+// only the board on screen is laid out and drifting; the rest hold no memory
+const on = L => { L.style.display = ''; L.classList.add('live'); };
+const off = L => { L.style.transition = 'none'; L.style.opacity = 0; L.style.display = 'none'; L.classList.remove('live'); };
+function show(p) { if (!p) return; clearTimeout(p._f); tr(p, 'none'); p.el.style.opacity = 1; p.el.style.filter = 'none'; }
 function arrive(L, p, delay) { if (!p) return; tr(p, 'none'); p.el.style.opacity = 0; p.el.style.filter = L._blur; void p.el.offsetWidth;
-  tr(p, 'opacity 520ms ' + EASE.settle + ' ' + delay + 'ms, filter 520ms ' + EASE.settle + ' ' + delay + 'ms'); p.el.style.opacity = 1; p.el.style.filter = 'blur(0px)'; }
+  tr(p, 'opacity 520ms ' + EASE.settle + ' ' + delay + 'ms, filter 520ms ' + EASE.settle + ' ' + delay + 'ms'); p.el.style.opacity = 1; p.el.style.filter = 'blur(0px)';
+  clearTimeout(p._f); p._f = setTimeout(() => { if (p.el.style.opacity === '1') { tr(p, 'none'); p.el.style.filter = 'none'; } }, delay + 600); }
 function recede(L, p) { if (!p) return; tr(p, 'opacity 380ms ' + EASE.soft + ', filter 380ms ' + EASE.soft); p.el.style.opacity = 0; p.el.style.filter = L._blur; }
 function water(p, delay) { if (!p) return; tr(p, 'none'); p.el.style.opacity = 0; p.el.style.filter = 'none'; void p.el.offsetWidth; tr(p, 'opacity 448ms ' + EASE.water + ' ' + (delay || 0) + 'ms'); p.el.style.opacity = 1; }
 function ebb(p, delay) { if (!p) return; tr(p, 'opacity 448ms ' + EASE.water + ' ' + (delay || 0) + 'ms'); p.el.style.opacity = 0; }
@@ -103,13 +108,13 @@ function playIn(L) { if (!L._comps) return; settle(L); water(L._shadow, 120); L.
 function turn(A, Bn) {
   clearTimeout(A._t); clearTimeout(Bn._t);
   const t = TURNS[A._name + '>' + Bn._name];
-  A.style.zIndex = 1; Bn.style.zIndex = 2;
+  on(Bn); A.style.zIndex = 1; Bn.style.zIndex = 2;
   if (!t || !t.sky || !A._comps || !Bn._comps) {
     // a different sky: one camera move, the skies cross-fade and the new work arrives from depth
     settle(Bn); Bn.style.transition = 'none'; Bn.style.opacity = 0; void Bn.offsetWidth;
     Bn.style.transition = 'opacity 760ms ' + EASE.camera; Bn.style.opacity = 1;
     if (Bn._comps) Bn._comps.forEach((p, i) => arrive(Bn, p, 260 + i * 60));
-    A._t = setTimeout(() => { A.style.transition = 'none'; A.style.opacity = 0; }, 820);
+    A._t = setTimeout(() => { off(A); }, 820);
   } else {
     // the same room: the sky holds, shared pieces hold, changed pieces dissolve in place, new ones arrive from depth
     Bn._sky.style.opacity = 0; Bn.style.transition = 'none'; Bn.style.opacity = 1;
@@ -123,14 +128,14 @@ function turn(A, Bn) {
       else if (k[0] === 'box') { water(p); ebb(A._comps[k[1]], 160); }
       else arrive(Bn, p, 240 + (n++) * 60);
     });
-    A._t = setTimeout(() => { Bn._sky.style.opacity = 1; A.style.transition = 'none'; A.style.opacity = 0; settle(A); }, 1100);
+    A._t = setTimeout(() => { Bn._sky.style.opacity = 1; off(A); settle(A); }, 1100);
   }
   A._cur = false; Bn._cur = true;
 }
 function xfade(layers, k, instant, still) {
   const prev = layers.find(L => L._cur), L = layers[k];
   if (instant || !prev || prev === L) {
-    layers.forEach((x, j) => { clearTimeout(x._t); x.style.transition = 'none'; x.style.opacity = j === k ? 1 : 0; x.style.zIndex = j === k ? 2 : 1; x._cur = j === k; });
+    layers.forEach((x, j) => { clearTimeout(x._t); if (j === k) { on(x); x.style.transition = 'none'; x.style.opacity = 1; } else off(x); x.style.zIndex = j === k ? 2 : 1; x._cur = j === k; });
     settle(L); if (!still) playIn(L);
   } else turn(prev, L);
 }
@@ -331,7 +336,7 @@ slide('14');
 // navigation
 let cur = -1, timer = null;
 const count = document.getElementById('count');
-function decodeNear(i) { [i - 1, i + 1].forEach(j => { const o = slides[j]; if (o) o.el.querySelectorAll('img').forEach(im => { if (im.decode) im.decode().catch(() => {}); }); }); }
+function decodeNear(i) { [i - 1, i + 1].forEach(j => { const o = slides[j]; if (o) o.el.querySelectorAll(':scope > img').forEach(im => { if (im.decode) im.decode().catch(() => {}); }); }); }
 function go(n) {
   n = Math.max(0, Math.min(slides.length - 1, n));
   if (n === cur) return;
@@ -339,6 +344,7 @@ function go(n) {
   clearTimeout(timer);
   slides.forEach((o, i) => {
     o.el.classList.toggle('far', Math.abs(i - cur) > 1 && i !== prev);
+    o.el.classList.toggle('cur', i === cur);
     if (i !== prev && i !== cur) { o.el.style.transition = 'none'; o.el.style.opacity = 0; o.el.style.zIndex = 0; }
   });
   const b = slides[cur];
@@ -368,10 +374,11 @@ addEventListener('keydown', e => {
   else if (e.key === 'End') go(slides.length - 1);
   else if (e.key === 'f') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }
 });
-addEventListener('click', e => { if (e.clientX < innerWidth * 0.3) go(cur - 1); else go(cur + 1); });
+addEventListener('click', e => { if (e.clientX < WR.clientWidth * 0.3) go(cur - 1); else go(cur + 1); });
 addEventListener('mousemove', flash);
-function fit() { const s = Math.min(innerWidth / 1920, innerHeight / 1080); F.style.transform = 'translate(-50%, -50%) scale(' + s + ')'; }
-addEventListener('resize', fit); fit();
+const WR = document.getElementById('wrap');
+function fit() { const W = WR.clientWidth, H = WR.clientHeight, s = Math.min(W / 1920, H / 1080); F.style.transform = 'translate(' + ((W - 1920 * s) / 2) + 'px, ' + ((H - 1080 * s) / 2) + 'px) scale(' + s + ')'; }
+addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); if (window.visualViewport) visualViewport.addEventListener('resize', fit); fit(); setTimeout(fit, 400);
 go(Math.max(0, (parseInt(location.hash.slice(1), 10) || 1) - 1));
 </script>
 </body>
