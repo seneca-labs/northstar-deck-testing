@@ -29,7 +29,7 @@ function recedeEl(x, then, o) {
   if (!x || x.nodeType !== 1) { if (then) then(); return null; }
   o = o || {};
   const cs = getComputedStyle(x), base = cs.filter === 'none' ? '' : cs.filter + ' ';
-  const a = x.animate([{ opacity: cs.opacity, filter: base + 'blur(0px)' }, { opacity: 0, filter: base + 'blur(' + 6 * _unit(x) + 'px)' }], { duration: o.ms || T.leave, easing: EASE.soft, fill: 'forwards' });
+  const a = x.animate([{ opacity: cs.opacity, filter: base + 'blur(0px)' }, { opacity: 0, filter: base + 'blur(' + (o.blur != null ? o.blur : 6) * _unit(x) + 'px)' }], { duration: o.ms || T.leave, easing: o.ease || EASE.soft, fill: 'forwards' });
   if (then) a.onfinish = then;
   return a;
 }
@@ -241,6 +241,8 @@ function stage(scr, bw, bh, touch) {
       if (r === 'nav') { const t = box(y); pill(x, y, navHeld ? { x: navBox.x, y: navBox.y, w: t.w } : t); return; }
       if (r === 'tools') { const t = box(y), n = top(B.nav, N.root) ? box(B.nav) : null; pill(x, y, navHeld && n ? { x: navBox.x - (n.x - t.x), y: navBox.y + (t.y - n.y), w: t.w } : t); return; }
       if (r === 'named') { restyle(x, y, false); return; }
+      // the drag bar rides the top of the conversation, so it travels when the conversation opens or closes
+      if (r === 'handle' && (!!A.chat !== !!B.chat)) { restyle(x, y, false); return; }
       restyle(x, y, same || dist(x, y) <= 40);
     });
     fades.forEach(a => a.cancel());
