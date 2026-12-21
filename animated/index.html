@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  @media (prefers-reduced-motion:reduce){.drift{animation:none!important}}
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   #fit { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; overflow: hidden; background: #000; transform-origin: 50% 50%; }
   .slide { position: absolute; inset: 0; opacity: 0; }
@@ -14,13 +14,16 @@
   .abs { position: absolute; }
   img { display: block; -webkit-user-drag: none; user-select: none; }
   img.full { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
-  video { position: absolute; object-fit: cover; opacity: 0; transition: opacity .7s ease; }
+  video { position: absolute; object-fit: cover; opacity: 0; transition: opacity 520ms cubic-bezier(.2,0,0,1); }
   video.ready { opacity: 1; }
-  .fade { opacity: 0; transition: opacity .9s ease; }
+  .fade { opacity: 0; transition: opacity 520ms cubic-bezier(.2,0,0,1); }
   .fade.show { opacity: 1; }
   .layer { opacity: 0; transform-origin: 0 0; }
   .layer > img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-  .part > img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .drift { position: absolute; inset: 0; animation: drift 10s ease-in-out infinite; }
+  .drift.rest { animation: none; }
+  .drift > img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  @keyframes drift { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(var(--dx), calc(-1 * var(--dy))); } }
   html { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .screen { overflow: hidden; isolation: isolate; }
   .lid { box-sizing: border-box; border: 10px solid #FFFFFF4D; border-radius: 22px 22px 6px 6px; }
@@ -58,6 +61,10 @@ function play(v, from) { try { if (from != null) v.currentTime = from; } catch (
 
 // a clipped area that holds board images scaled to cover it
 function screen(parent, x, y, w, h, r) { const s = el('div', 'abs screen', parent); box(s, x, y, w, h, r); s._w = w; s._h = h; return s; }
+// motion, from the Northstar choreography: surfaces arrive from depth and recede softly, nothing rises or slides,
+// the sky and whatever two screens share hold still, and floating instruments carry a small idle drift while the work rests
+const EASE = { camera: 'cubic-bezier(.4,0,.1,1)', settle: 'cubic-bezier(.2,0,0,1)', soft: 'cubic-bezier(.4,0,.6,1)', water: 'cubic-bezier(.3,0,.1,1)' };
+const TURNS = B._T || {};
 function layer(scr, name) {
   const info = B[name] || { w: 1920, h: 1080, flat: true, comps: [] };
   const bw = info.w, bh = info.h;
@@ -65,72 +72,67 @@ function layer(scr, name) {
   const s = Math.max(scr._w / bw, scr._h / bh);
   box(L, (scr._w - bw * s) / 2, (scr._h - bh * s) / 2, bw, bh);
   L.style.transform = 'scale(' + s + ')';
-  L._parts = []; L._name = name;
+  L._name = name; L._blur = 'blur(' + (6 / s).toFixed(1) + 'px)';
   if (info.flat) { pic(L, 'boards/' + name + '.png'); return L; }
-  const dir = 'b/' + name + '/', unit = bh > 1500 ? 2 : 1;
-  pic(L, dir + 'sky.png');
-  const add = (o, rise, delay) => {
+  const dir = 'b/' + name + '/';
+  L._sky = pic(L, dir + 'sky.png');
+  const part = (o, drift, i) => {
     const d = el('div', 'abs part', L); box(d, o.x, o.y, o.w, o.h);
-    const p = { el: d, rise: rise, delay: delay, h: o.h };
-    if (o.empty && o.bands && o.bands.length) {
-      pic(d, dir + o.empty); p.full = pic(d, dir + o.src);
-      const ms = b => Math.max(110, Math.min(420, (b[1] - b[0]) / unit * 2.2));
-      const total = o.bands.reduce((a, b) => a + ms(b) + 70, 0), k = Math.min(1, 2600 / total);
-      let t = 0; p.segs = o.bands.map(b => { const dur = ms(b) * k, sg = { t0: t, t1: t + dur, y0: b[0], y1: b[1] }; t += dur + 70 * k; return sg; });
-      p.end = t;
-    } else pic(d, dir + o.src);
-    L._parts.push(p);
+    const inner = el('div', 'drift' + (drift ? '' : ' rest'), d);
+    if (drift) { inner.style.setProperty('--dx', (1.5 / s).toFixed(2) + 'px'); inner.style.setProperty('--dy', (3 / s).toFixed(2) + 'px'); inner.style.animationDelay = (-i * 1.7) + 's'; }
+    pic(inner, dir + o.src);
+    return { el: d };
   };
-  if (info.chrome) add(info.chrome, false, 0);
-  info.comps.forEach((c, i) => add(c, true, 120 + i * 130));
-  if (info.shadow) add(info.shadow, false, 380);
+  if (info.chrome) L._chrome = part(info.chrome, false, 0);
+  let work = 0; info.comps.forEach((c, i) => { if (c.w * c.h > info.comps[work].w * info.comps[work].h) work = i; });
+  L._comps = info.comps.map((c, i) => part(c, i !== work, i));
+  if (info.shadow) L._shadow = part(info.shadow, false, 0);
   return L;
 }
-// the parts of a board rise into place, then the content inside each panel fills in from the top
-const active = new Set();
-function playIn(L) {
-  if (!L._parts || !L._parts.length) return;
-  L._parts.forEach(p => {
-    p.el.style.transition = 'none'; p.el.style.opacity = 0; p.el.style.transform = p.rise ? 'translateY(18px)' : 'none';
-    if (p.full) { p.full.style.clipPath = 'inset(0 0 100% 0)'; p._y = 0; }
-  });
-  void L.offsetWidth;
-  L._parts.forEach(p => {
-    p.el.style.transition = 'opacity .7s ease ' + p.delay + 'ms, transform .9s cubic-bezier(.2,.7,.2,1) ' + p.delay + 'ms';
-    p.el.style.opacity = 1; p.el.style.transform = 'none';
-  });
-  L._t0 = performance.now(); active.add(L);
-}
-(function tick() {
-  const now = performance.now();
-  active.forEach(L => {
-    let done = true; const tt = now - L._t0;
-    L._parts.forEach(p => {
-      if (!p.segs) return;
-      const u = tt - p.delay - 480; let y = 0;
-      if (u >= p.end) y = p.h;
-      else { done = false; for (const s of p.segs) { if (u >= s.t1) y = s.y1; else { if (u >= s.t0) y = s.y0 + (s.y1 - s.y0) * (u - s.t0) / (s.t1 - s.t0); break; } } }
-      if (y !== p._y) { p._y = y; p.full.style.clipPath = y >= p.h ? 'none' : 'inset(0 0 ' + (p.h - y) + 'px 0)'; }
+const tr = (p, css) => { p.el.style.transition = css; };
+function show(p) { if (!p) return; tr(p, 'none'); p.el.style.opacity = 1; p.el.style.filter = 'none'; }
+function arrive(L, p, delay) { if (!p) return; tr(p, 'none'); p.el.style.opacity = 0; p.el.style.filter = L._blur; void p.el.offsetWidth;
+  tr(p, 'opacity 520ms ' + EASE.settle + ' ' + delay + 'ms, filter 520ms ' + EASE.settle + ' ' + delay + 'ms'); p.el.style.opacity = 1; p.el.style.filter = 'blur(0px)'; }
+function recede(L, p) { if (!p) return; tr(p, 'opacity 380ms ' + EASE.soft + ', filter 380ms ' + EASE.soft); p.el.style.opacity = 0; p.el.style.filter = L._blur; }
+function water(p, delay) { if (!p) return; tr(p, 'none'); p.el.style.opacity = 0; p.el.style.filter = 'none'; void p.el.offsetWidth; tr(p, 'opacity 448ms ' + EASE.water + ' ' + (delay || 0) + 'ms'); p.el.style.opacity = 1; }
+function ebb(p, delay) { if (!p) return; tr(p, 'opacity 448ms ' + EASE.water + ' ' + (delay || 0) + 'ms'); p.el.style.opacity = 0; }
+function settle(L) { if (!L._comps) return; if (L._sky) L._sky.style.opacity = 1; show(L._chrome); show(L._shadow); L._comps.forEach(show); }
+// a board coming into an empty room: everything on it arrives from depth, a beat apart
+function playIn(L) { if (!L._comps) return; settle(L); water(L._shadow, 120); L._comps.forEach((p, i) => arrive(L, p, 80 + i * 60)); }
+// one board giving way to the next inside the same screen
+function turn(A, Bn) {
+  clearTimeout(A._t); clearTimeout(Bn._t);
+  const t = TURNS[A._name + '>' + Bn._name];
+  A.style.zIndex = 1; Bn.style.zIndex = 2;
+  if (!t || !t.sky || !A._comps || !Bn._comps) {
+    // a different sky: one camera move, the skies cross-fade and the new work arrives from depth
+    settle(Bn); Bn.style.transition = 'none'; Bn.style.opacity = 0; void Bn.offsetWidth;
+    Bn.style.transition = 'opacity 760ms ' + EASE.camera; Bn.style.opacity = 1;
+    if (Bn._comps) Bn._comps.forEach((p, i) => arrive(Bn, p, 260 + i * 60));
+    A._t = setTimeout(() => { A.style.transition = 'none'; A.style.opacity = 0; }, 820);
+  } else {
+    // the same room: the sky holds, shared pieces hold, changed pieces dissolve in place, new ones arrive from depth
+    Bn._sky.style.opacity = 0; Bn.style.transition = 'none'; Bn.style.opacity = 1;
+    if (t.chrome === 'same') show(Bn._chrome); else { water(Bn._chrome); ebb(A._chrome, 120); }
+    water(Bn._shadow, 120); ebb(A._shadow, 120);
+    t.gone.forEach(i => recede(A, A._comps[i]));
+    let n = 0;
+    t.b.forEach((k, i) => {
+      const p = Bn._comps[i];
+      if (k[0] === 'same') show(p);
+      else if (k[0] === 'box') { water(p); ebb(A._comps[k[1]], 160); }
+      else arrive(Bn, p, 240 + (n++) * 60);
     });
-    if (done) active.delete(L);
-  });
-  requestAnimationFrame(tick);
-})();
-// bring layer k in over whatever is showing, so the baked slide never peeks through
+    A._t = setTimeout(() => { Bn._sky.style.opacity = 1; A.style.transition = 'none'; A.style.opacity = 0; settle(A); }, 1100);
+  }
+  A._cur = false; Bn._cur = true;
+}
 function xfade(layers, k, instant, still) {
-  layers.forEach((L, j) => {
-    clearTimeout(L._t);
-    if (j === k) {
-      L.style.zIndex = 2;
-      L.style.transition = instant ? 'none' : 'opacity .9s ease';
-      L.style.opacity = 1;
-      if (!still) playIn(L);
-    } else if (L._cur) {
-      L.style.zIndex = 1;
-      L._t = setTimeout(() => { L.style.transition = 'none'; L.style.opacity = 0; }, instant ? 0 : 950);
-    } else if (instant) { L.style.transition = 'none'; L.style.opacity = 0; }
-    L._cur = (j === k);
-  });
+  const prev = layers.find(L => L._cur), L = layers[k];
+  if (instant || !prev || prev === L) {
+    layers.forEach((x, j) => { clearTimeout(x._t); x.style.transition = 'none'; x.style.opacity = j === k ? 1 : 0; x.style.zIndex = j === k ? 2 : 1; x._cur = j === k; });
+    settle(L); if (!still) playIn(L);
+  } else turn(prev, L);
 }
 function cycler(layers, dwell, onShow) {
   let i = 0, t = null;
@@ -344,13 +346,13 @@ function go(n) {
     const a = slides[prev];
     a.el.style.zIndex = 1; b.el.style.zIndex = 2;
     b.el.style.transition = 'none'; b.el.style.opacity = 0; void b.el.offsetWidth;
-    b.el.style.transition = 'opacity 1.2s ease'; b.el.style.opacity = 1;
+    b.el.style.transition = 'opacity 760ms cubic-bezier(.4,0,.1,1)'; b.el.style.opacity = 1;
     timer = setTimeout(() => {
       slides.forEach((o, i) => {
         if (i !== cur) { o.el.style.transition = 'none'; o.el.style.opacity = 0; o.vids.forEach(v => v.pause()); o.leave.forEach(f => f()); }
         o.el.classList.toggle('far', Math.abs(i - cur) > 1);
       });
-    }, 1250);
+    }, 820);
   } else { b.el.style.zIndex = 2; b.el.style.opacity = 1; }
   b.vids.forEach(v => play(v, 0)); b.enter.forEach(f => f());
   decodeNear(cur);
