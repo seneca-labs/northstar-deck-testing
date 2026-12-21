@@ -203,6 +203,26 @@ function stage(scr, bw, bh, touch) {
     await w(380);
     S.to(key);
   };
+  // keep going: the forward chevron is pressed, its pop-up hangs from it over the room blurred to 30 percent, and the
+  // picked row is what the screen turns into
+  const ICON = { cal: 'M5 6.5H19V19.5H5V6.5ZM5 10.5H19M9 4V8M15 4V8', star: 'M12 4.5L14.3 9.3L19.5 10L15.7 13.6L16.6 18.8L12 16.3L7.4 18.8L8.3 13.6L4.5 10L9.7 9.3L12 4.5Z', chair: 'M6.5 10.5V8C6.5 6.9 7.4 6 8.5 6H15.5C16.6 6 17.5 6.9 17.5 8V10.5M4 13C4 11.9 4.9 11 6 11C7.1 11 8 11.9 8 13V14.5H16V13C16 11.9 16.9 11 18 11C19.1 11 20 11.9 20 13V17.5H4V13ZM6.5 17.5V20M17.5 17.5V20' };
+  S.keepGoing = async (w, at, rows, pick, key) => {
+    const pill = [...S.root.children].find(c => { const b = box(c); return c.style.backdropFilter && at[0] > b.x && at[0] < b.x + b.w && at[1] > b.y && at[1] < b.y + b.h; });
+    const rgb = ((pill ? getComputedStyle(pill).backgroundColor : 'rgb(75,96,124)').match(/[\d.]+/g) || [75, 96, 124]).slice(0, 3).map(Number), c = a => 'rgba(' + rgb.join(',') + ',' + a + ')', tint = 'rgb(' + rgb.map(v => Math.round(v + (255 - v) * 0.2)).join(',') + ')';
+    await S.press(w, at);
+    const btn = pill && [...pill.children].find(e => { const b = box(e); return at[0] > b.x && at[0] < b.x + b.w; });
+    if (btn) { btn.style.transition = 'background-color 300ms ease'; btn.style.backgroundColor = tint; btn.style.borderRadius = '999px'; }
+    const chev = '<svg width="18" height="18" viewBox="0 0 18 18" style="flex-shrink:0"><path d="M7 4l5 5-5 5" fill="none" stroke="#FFFFFFB3" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const row = (r, on) => '<div class="kgrow" style="align-items:center;border-radius:28px;box-sizing:border-box;display:flex;flex-shrink:0;gap:12px;height:56px;padding-left:8px;padding-right:14px;transition:background-color 300ms ease"' + (on ? ' data-pick="1"' : '') + '><div style="align-items:center;background-color:#FFFFFF26;border-radius:20px;display:flex;flex-shrink:0;height:40px;justify-content:center;width:40px"><svg width="18" height="18" viewBox="0 0 24 24"><path d="' + ICON[r[0]] + '" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div style="color:#FFFFFFE6;flex:1 1 0%;font-family:Inter, system-ui;font-size:15px;font-weight:500;line-height:20px">' + r[1] + '</div>' + chev + '</div>';
+    const pop = parseHTML('<div style="-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);background-color:' + c(0.3) + ';border-radius:34px;box-shadow:#FFFFFF33 0px 1px 0px inset;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;left:' + (at[0] - 28) + 'px;padding:14px;position:absolute;top:' + (at[1] + 56) + 'px;width:440px"><div style="background-color:' + c(0.8) + ';border-radius:30px;box-shadow:#FFFFFF40 0px 1px 0px inset;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;padding:5px">' + rows.map((r, i) => row(r, i === pick)).join('') + '</div><div style="align-items:center;background-color:' + c(0.7) + ';border-radius:25px;box-shadow:#FFFFFF40 0px 1px 0px inset;box-sizing:border-box;display:flex;height:50px;padding-left:18px;color:#FFFFFFA6;font-family:Inter, system-ui;font-size:15px;font-weight:500">something else</div></div>');
+    [...S.root.children].forEach(e => { const t = _px(e.style.top), hh = _px(e.style.height) || 30; if (!(t < 150 && hh <= 80) && !(t > 930 && e.style.backdropFilter)) e.classList.add('dim'); });
+    ghosts.appendChild(pop); arriveEl(pop, 80);
+    await w(1500);
+    const on = pop.querySelector('[data-pick]'); await S.move(w, on); on.style.backgroundColor = tint; await w(520);
+    hand.animate([{ scale: 1 }, { scale: 0.72 }, { scale: 1 }], { duration: 360, easing: 'ease-out' });
+    await w(420); recedeEl(pop, () => pop.remove());
+    S.to(key);
+  };
   // the conversation plays: the question is typed into the composer, sent, and north's answer arrives
   const rowOf = e => { let n = e; while (n.parentNode && n.parentNode !== S.root && n.parentNode.children.length < 3) n = n.parentNode; return n; };
   S.holdBack = (...texts) => {

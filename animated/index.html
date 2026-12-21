@@ -129,9 +129,14 @@ const NIGHT = new Set(['listing', 'room', 'plants', 'thirsty', 'cart', 'eggs', '
 window.dressBoard = (key, root) => {
   // on the night colorway a shadow is dark
   if (NIGHT.has(key)) root.querySelectorAll('div').forEach(e => { if (/^blur\(/.test(e.style.filter) && !e.children.length && !e.style.backgroundImage && e.style.backgroundColor) e.style.backgroundColor = '#00000080'; });
+  const put = (x, y, st) => { const e = at(root, x, y); if (e) Object.assign(e.style, st); };
+  // the listing and the room are one screen: the call, the chat and the toolbar sit where they sit in both
+  if (key === 'listing') { put(78, 266, { top: '466px', height: '582px' }); put(306, 282, { top: '482px' }); put(104, 300, { top: '500px', height: '441px' }); const call = at(parseBoard('room'), 138, 137); if (call) root.appendChild(call); }
+  if (key === 'room') { put(824, 171, { left: '811px', top: '70px' }); put(1068, 171, { left: '1055px', top: '70px' }); put(614, 295, { left: '601px', top: '266px' }); put(639, 970, { left: '640px', top: '1004px' }); }
   // polaris opens with the globe and its name, like every other space
   if (key === 'polaris') { const mag = [...root.children].find(c => c.tagName.toLowerCase() === 'svg' && _px(c.style.left) < 120 && _px(c.style.top) < 120), p = parseBoard('piano');
-    if (mag) { const globe = p.children[0], nm = p.children[1]; const t = [...nm.querySelectorAll('*')].find(n => !n.children.length && n.textContent.trim()); if (t) t.textContent = 'polaris'; root.insertBefore(nm, root.firstChild); root.insertBefore(globe, nm); mag.remove(); } }
+    if (mag) { const globe = p.children[0], nm = p.children[1]; const t = [...nm.querySelectorAll('*')].find(n => !n.children.length && n.textContent.trim()); if (t) t.textContent = 'polaris'; root.insertBefore(nm, root.firstChild); root.insertBefore(globe, nm); mag.remove(); } }  // the space's globe and name rest gray, like north's ring, until the hand is on them
+  if (BD[key].w === 1920) [...root.children].slice(0, 4).forEach(e => { const l = _px(e.style.left), t = _px(e.style.top); if (t > 60 && t < 95 && l < 135) e.style.opacity = 0.5; });
 };
 const live = (node, w, h, touch) => { const S = stage(screenOf(node), w, h, touch); S.dress = window.dressBoard; return S; };
 const tickOff = (S, label, done) => { const row = S.find(label), d = S.find(done); if (!row || !d || !row.previousElementSibling || !d.previousElementSibling) return; const a = row.previousElementSibling, b = d.previousElementSibling.cloneNode(true); row.parentNode.replaceChild(b, a); b.animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1 }], { duration: 520, easing: EASE.settle }); };
@@ -265,9 +270,9 @@ const trail = (S, w, keys, to) => S.ringTo(w, keys.filter(k => k !== S.key).map(
     [m, ol, fb].forEach(c => R.appendChild(c)); const g = floatUp(o, [m, ol], fb); shift(g, 669 + i * 292 - 662 * 0.872, 262 - 314 * 0.872, 0.872); PG.push(hidden(g), hidden(fb)); const s = live(m, 440, 956, true); s.clear(n); PH.push(s); });
   runner(o, async w => {
     PG.forEach(g => away(g)); back(o.lap); back(o.lap.shadow); PH.forEach((p, i) => p.clear(keys[i]));
-    S.set('listing', true); const h = S.holdBack(/^they're showing it saturday at 11/); await w(2600); await S.say(w, h, 0); await w(2600);
-    S.to('room'); await w(3000);
-    await S.drag(w, S.find('floor lamp') && S.find('floor lamp').parentNode.firstElementChild, [1173, 610]); await w(2600); S.rest();
+    S.set('listing', true); const h = S.holdBack(/^they're showing it saturday at 11/); await w(2600); await S.say(w, h, 0); await w(2200);
+    await S.keepGoing(w, [1142, 105], [['cal', 'ask for saturday at 11'], ['star', 'star lincoln place'], ['chair', 'put our furniture in the room']], 2, 'room'); await w(3200);
+    await S.drag(w, S.find('floor lamp') && S.find('floor lamp').parentNode.firstElementChild, [1160, 581]); await w(2600); S.rest();
     away(o.lap); away(o.lap.shadow); await w(700); S.clear('listing');
     PG.forEach((g, i) => back(g, Math.floor(i / 2) * 140)); await w(500);
     PH.forEach((p, i) => p.set(keys[i], true)); await w(7200);
