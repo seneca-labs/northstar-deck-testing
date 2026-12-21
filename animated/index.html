@@ -167,6 +167,59 @@ function skyPatch(parent, x, y, w, h) {
 }
 function looper(fn) { let id = 0; const run = () => { fn(); id = requestAnimationFrame(run); }; return { start() { cancelAnimationFrame(id); run(); }, stop() { cancelAnimationFrame(id); } }; }
 
+// live product scenes: the Northstar motion prototype runs inside the device frames, and a scripted hand works it,
+// so a screen is one continuous flow instead of stills
+const PROTO = 'proto.html';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const byText = (sel, re) => doc => [...doc.querySelectorAll(sel)].find(e => re.test(e.textContent));
+function liveFrame(scr, w) {
+  const s = scr._w / w, h = Math.ceil(scr._h / s), mobile = w < 700;
+  const f = el('iframe', 'abs', scr); box(f, 0, 0, w, h);
+  Object.assign(f.style, { border: '0', transformOrigin: '0 0', transform: 'scale(' + s + ')', opacity: 0, transition: 'opacity 520ms cubic-bezier(.2,0,0,1)', pointerEvents: 'none', zIndex: 5, background: 'transparent' });
+  f.setAttribute('scrolling', 'no'); f.tabIndex = -1;
+  let run = 0, cur = null;
+  const d = {
+    get doc() { return f.contentDocument; },
+    alive(id) { if (id !== run) throw new Error('stopped'); },
+    async boot(scene) {
+      const id = ++run; f.style.opacity = 0;
+      await new Promise(res => { f.onload = res; f.src = PROTO + '?' + (mobile ? 'm' : 'd') + id; });
+      d.alive(id);
+      const doc = d.doc, st = doc.createElement('style');
+      st.textContent = '#studioDock,#choreoHud,#quietToast{display:none!important} html,body{overflow:hidden!important}' +
+        '.demo-cur{position:fixed;left:0;top:0;z-index:2147483647;pointer-events:none;transition:transform 640ms cubic-bezier(.4,0,.1,1),opacity 220ms ease}';
+      doc.head.appendChild(st);
+      cur = doc.createElement('div'); cur.className = 'demo-cur';
+      cur.innerHTML = mobile
+        ? '<div style="width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:rgba(255,255,255,.34);border:1.5px solid rgba(255,255,255,.85);transition:transform 140ms ease"></div>'
+        : '<svg width="22" height="26" viewBox="0 0 22 26" style="display:block;transition:transform 140ms ease;transform-origin:2px 2px"><path d="M2 2v19l5-4.6 3.3 7.4 3.2-1.4-3.3-7.3H17z" fill="#fff" stroke="#1b242c" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+      cur.style.opacity = mobile ? 0 : 1; cur.style.transform = 'translate(' + (w * 0.6) + 'px,' + (h * 0.72) + 'px)';
+      doc.body.appendChild(cur);
+      if (scene && scene !== 'home') {
+        doc.getElementById('globeBtn').click(); await sleep(80); d.alive(id);
+        const b = doc.querySelector('#globeMenu [data-go="' + scene + '"]'); if (b) b.click();
+        await sleep(1300); d.alive(id);
+      }
+      return id;
+    },
+    show() { f.style.opacity = 1; }, hide() { f.style.opacity = 0; }, stop() { run++; f.style.opacity = 0; },
+    async click(id, t, hold) {
+      d.alive(id); const e = typeof t === 'function' ? t(d.doc) : d.doc.querySelector(t);
+      if (!e) { await sleep(300); d.alive(id); return false; }
+      const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      cur.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+      if (mobile) { cur.style.opacity = 1; await sleep(280); } else await sleep(700);
+      d.alive(id); const k = cur.firstChild; k.style.transform = 'scale(.8)'; await sleep(150); k.style.transform = 'scale(1)';
+      e.click(); if (mobile) { await sleep(240); cur.style.opacity = 0; }
+      await sleep(hold == null ? 900 : hold); d.alive(id); return true;
+    },
+    async wait(id, ms) { await sleep(ms); d.alive(id); },
+    // boot into a scene, show it, then run the steps (again and again when loop is set) until stopped
+    play(scene, steps, loop) { (async () => { try { const id = await d.boot(scene); d.show(); do { await steps(id); } while (loop); } catch (e) {} })(); }
+  };
+  return d;
+}
+
 const slides = [];
 function slide(img) {
   const s = el('div', 'slide far', F);
@@ -218,37 +271,51 @@ rainSlide('06'); rainSlide('07');
 { const o = slide('08');
   const man = media(o, 'man', 138, 405, 400, 408, 25);
   const xs = [678, 1068, 1467];
-  const phones = xs.map((x, i) => { const s = screen(o.el, x, 330, 266, 579, 30); const L = [layer(s, 'w' + (i + 1)), layer(s, 'c' + (i + 1))]; xfade(L, 0, true, true); return L; });
+  const scr = xs.map(x => screen(o.el, x, 330, 266, 579, 30));
+  const phones = scr.map((s, i) => { const L = [layer(s, 'w' + (i + 1)), layer(s, 'c' + (i + 1))]; xfade(L, 0, true, true); return L; });
+  const live = scr.map(s => liveFrame(s, 440));
   const patch = skyPatch(o.el, 610, 286, 1310, 794);
   const lap = laptop(o.el, 710, 318, 0.86);
-  const job = ['j1', 'j2', 'j3'].map(n => layer(lap.scr, n)); xfade(job, 0, true, true);
+  const job = ['j1'].map(n => layer(lap.scr, n)); xfade(job, 0, true, true);
+  const work = liveFrame(lap.scr, 1280);
   const pad = el('div', 'abs fade', o.el); box(pad, 817, 322, 792, 700);
   box(el('div', 'abs outline', pad), 0, 0, 792, 602, 36);
   box(el('div', 'abs floor', pad), 40, 650, 712, 20);
   pad.scr = screen(pad, 16, 16, 760, 570, 22);
   const film = ['m1', 'm2', 'm3'].map(n => layer(pad.scr, n)); xfade(film, 0, true, true);
+  const strip = i => doc => doc.querySelectorAll('#mobToolStrip button')[i];
+  // the workout, live on three phones: logging a set and resting, swapping the lift, and talking to north
+  const workout = () => {
+    live[0].play('body', async id => { const d = live[0]; await d.wait(id, 500); await d.click(id, strip(0), 1100); await d.click(id, byText('#mobilePillSheet button', /done with set/), 2600); await d.click(id, byText('#mobilePillSheet button', /15 sec/), 60000); });
+    live[1].play('body', async id => { const d = live[1]; await d.wait(id, 1900); await d.click(id, strip(1), 1300); await d.click(id, byText('#mobilePillSheet [class*="row"], #mobilePillSheet [class*="opt"], #mobilePillSheet li', /dumbbell/), 1100); await d.click(id, doc => [...doc.querySelectorAll('#mobilePillSheet .wc-circle-btn')].pop(), 60000); });
+    live[2].play('body', async id => { const d = live[2]; await d.wait(id, 3300); await d.click(id, '#mobTalkBtn', 1500); await d.click(id, byText('#mobilePillSheet button, #mobilePillSheet [class*="chip"]', /\w/), 60000); });
+  };
+  // the job search, live on the laptop: the fit, every application as a sheet, then the resume tailored
+  const search = () => work.play('work-fit', async id => { const d = work; await d.wait(id, 700); await d.click(id, '#jobToSheetBtn', 1700); await d.click(id, byText('#scene-work-sheet .seg-btn', /board/), 1300);
+    await d.click(id, '#desktopNavPill [data-nav="continue"]', 800); await d.click(id, byText('#popupBody [data-ns]', /resume/), 1500); await d.click(id, '#acceptAllResumeBtn', 60000); });
+  const START = [0, 12, 18, 30];
   let key = '', lastSeg = -1;
   const loop = looper(() => {
-    const t = (man.currentTime || 0) % 36, seg = Math.min(3, Math.floor(t / 9)), u = t - seg * 9;
+    const t = (man.currentTime || 0) % 36, seg = t < 12 ? 0 : t < 18 ? 1 : t < 30 ? 2 : 3, u = t - START[seg];
     const ph = [0, 1, 2].map(i => ((seg === 1 && u >= 0.25 + 0.35 * i) || seg === 2) ? 1 : 0);
-    const idx = Math.min(2, Math.floor(u / 3));
+    const idx = Math.min(2, Math.floor(u / 2));
     const k = seg + '|' + ph.join('') + '|' + idx;
     if (k === key) return; key = k;
     if (seg !== lastSeg) {
       lastSeg = seg;
-      if (seg === 0) { phones.forEach(L => { xfade(L, 0, true, true); playIn(L[0]); }); xfade(job, 0, true, true); xfade(film, 0, true, true); }
-      if (seg === 2) xfade(job, 0, true);
-      if (seg === 3) xfade(film, 0, true);
+      if (seg === 0) { phones.forEach(L => xfade(L, 0, true, true)); xfade(film, 0, true, true); work.stop(); workout(); }
+      if (seg === 1) live.forEach(d => d.hide());
+      if (seg === 2) { live.forEach(d => d.stop()); search(); }
+      if (seg === 3) { xfade(film, 0, true); }
     }
     ph.forEach((q, i) => { if (!phones[i][q]._cur) xfade(phones[i], q, seg !== 1, seg !== 1); });
     patch.classList.toggle('show', seg >= 2);
     lap.classList.toggle('show', seg === 2);
     pad.classList.toggle('show', seg === 3);
-    if (seg === 2 && !job[idx]._cur) xfade(job, idx);
     if (seg === 3 && !film[idx]._cur) xfade(film, idx);
   });
   o.enter.push(() => { key = ''; lastSeg = -1; loop.start(); });
-  o.leave.push(() => loop.stop());
+  o.leave.push(() => { loop.stop(); live.forEach(d => d.stop()); work.stop(); });
 }
 
 // laptop slides whose screen moves through boards
@@ -263,7 +330,23 @@ function laptopSlide(img, x, y, names, dwell) {
 }
 laptopSlide('09', 753, 227, ['s5a', 's5b', 's5c', 's5d', 's5e'], 4.8);
 laptopSlide('10', 733, 220, ['s51a', 's51b', 's51c'], 5);
-laptopSlide('11', 738, 214, ['s52a', 's52b', 's52c', 's52d'], 4.8);
+// 11 one moment leads into the next: the factory brief, what's next, the shoe in 3d and back, live
+{ const o = slide('11');
+  const s = screen(o.el, 738, 214, 1003, 559, 6);
+  const d = liveFrame(s, 1280);
+  o.enter.push(() => d.play('studio-brief', async id => {
+    await d.wait(id, 1400);
+    await d.click(id, byText('#commentInes button', /accept/), 1500);
+    await d.click(id, '#desktopNavPill [data-nav="continue"]', 1300);
+    await d.click(id, byText('#popupBody [data-ns]', /3d/), 2600);
+    await d.click(id, '#toggleCut', 1700);
+    await d.click(id, '#toggleCut', 900);
+    await d.click(id, '#toggleMeasures', 1300);
+    await d.click(id, '#toggleMeasures', 1200);
+    await d.click(id, '#wayBackPill', 2400);
+  }, true));
+  o.leave.push(() => d.stop());
+}
 
 // 12 spaces, from the apartment hunt to the room to the spaces they share
 { const o = slide('12');
@@ -319,15 +402,25 @@ slide('14');
 { const o = laptopSlide('15', 737, 242, ['s9a', 's9b', 's9c'], 5);
   const inset = pic(o.el, 'slides/15_inset.png', 'abs'); box(inset, 1491, 706, 375, 245, 25); }
 
-// 16 film, the three boards follow the three shots of the crew
+// 16 film: storyboard, shot list and script, then the edit, live and in step with the three shots of the crew
 { const o = slide('16');
   const s = screen(o.el, 737, 247, 1003, 559, 6);
-  const L = ['s10a', 's10b', 's10c'].map(n => layer(s, n)); xfade(L, 0, true, true);
+  const d = liveFrame(s, 1280);
   box(el('div', 'abs floor', o.el), 1491, 1028, 372, 20);
-  const film = media(o, 'film', 1491, 711, 375, 245, 25, { boxSizing: 'border-box', border: '7px solid #707176', background: '#707176' });
-  let cur = 0;
-  const loop = looper(() => { const k = Math.min(2, Math.floor(((film.currentTime || 0) % 18) / 6)); if (k !== cur) { cur = k; xfade(L, k); } });
-  o.enter.push(() => { cur = 0; xfade(L, 0, true); loop.start(); }); o.leave.push(() => loop.stop());
+  const film = media(o, 'film', 1491, 711, 375, 245, 25, { boxSizing: 'border-box', border: '7px solid #707176', background: '#707176', zIndex: 6 });
+  const at = async (id, sec) => { while (((film.currentTime || 0) % 18) < sec) await d.wait(id, 80); };
+  o.enter.push(() => d.play('film-storyboard', async id => {
+    await at(id, 1.2); await d.click(id, '#storyNextBtn', 300);
+    await at(id, 3.2); await d.click(id, '#storyNextBtn', 300);
+    await at(id, 5.2); await d.click(id, '#storyToShotlistBtn', 300);
+    await at(id, 8.4); await d.click(id, '#sendToCrewBtn', 300);
+    await at(id, 11.2); await d.click(id, '#shotToEditBtn', 300);
+    await at(id, 13.2); await d.click(id, '#editPlayBtn', 300);
+    await at(id, 16.4); await d.click(id, '#desktopNavPill [data-nav="continue"]', 700);
+    await d.click(id, byText('#popupBody [data-ns]', /storyboard/), 300);
+    while (((film.currentTime || 0) % 18) > 3) await d.wait(id, 80);
+  }, true));
+  o.leave.push(() => d.stop());
 }
 
 // 17 to 21
