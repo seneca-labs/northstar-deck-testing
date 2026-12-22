@@ -85,8 +85,8 @@
 </style>
 </head>
 <body>
-<script src="slides-data.js?v=1222c"></script>
-<script src="boards-data.js?v=1222c"></script>
+<script src="slides-data.js?v=1222e"></script>
+<script src="boards-data.js?v=1222e"></script>
 <div id="wrap"><div id="skyT"></div><div id="skyB"></div><div id="sky"></div><canvas id="rain"></canvas><div id="fit"></div></div>
 <div id="count"></div>
 <div id="rev"><button id="recb" title="record a voice note for this slide (r)"><span class="dot"></span><span id="recl">voice note</span></button><span class="where" id="revw"></span><span class="said" id="revs"></span><input id="revt" placeholder="or type a note, enter to save"><button id="revc" style="display:none">copy notes</button></div>
@@ -96,10 +96,10 @@ const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cl
 const box = (e, x, y, w, h, r) => { Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); if (r != null) e.style.borderRadius = typeof r === 'number' ? r + 'px' : r; return e; };
 const HOSTED = /github\.io$/.test(location.hostname) || /[?&]hosted/.test(location.search);
 const STILL = /[?&]still/.test(location.search);
-const VER = '1222c';
+const VER = '1222e';
 const slides = [];
 </script>
-<script src="engine.js?v=1222c"></script>
+<script src="engine.js?v=1222e"></script>
 <script>
 // ---- the slides are the final deck's own code. each helper below finds a piece of a slide by its layer name ----
 const kit = i => parseHTML(SD[i].html);
@@ -156,7 +156,7 @@ const hide = e => { if (e) { e._off = true; e.getAnimations().forEach(a => a.can
 const show = e => { if (e) { e._off = false; e.getAnimations().forEach(a => a.cancel()); e.style.visibility = ''; } return e; };
 
 // ---- corrections that hold for a board wherever it shows ----
-const NIGHT = new Set(['listing', 'room', 'plants', 'thirsty', 'cart', 'eggs', 'm1', 'm2', 'm3']);
+const NIGHT = new Set(['listing', 'room', 'plants', 'thirsty', 'cart', 'eggs', 'm1', 'm2', 'm3', 'm4']);
 const vtag = name => STILL ? '' : '<video class="in" src="vid/' + name + '.mp4?v=' + VER + '" muted loop autoplay playsinline style="z-index:-1"></video>';
 const pics = e => [e, ...e.querySelectorAll('div')].filter(d => /url\(/.test(d.style.backgroundImage)).sort((a, b) => (_px(b.style.width) || 0) * (_px(b.style.height) || 0) - (_px(a.style.width) || 0) * (_px(a.style.height) || 0));
 const putFilm = (e, name) => { if (!e || STILL) return; e.style.isolation = 'isolate'; if (getComputedStyle(e).position === 'static' && !e.style.position) e.style.position = 'relative'; e.style.overflow = 'hidden'; e.insertAdjacentHTML('afterbegin', vtag(name)); };
@@ -173,6 +173,11 @@ window.dressBoard = (key, root) => {
   // polaris opens with the globe and its name, like every other space
   if (key === 'polaris') { const mag = [...root.children].find(c => c.tagName.toLowerCase() === 'svg' && _px(c.style.left) < 120 && _px(c.style.top) < 120), p = parseBoard('piano');
     if (mag) { const globe = p.children[0], nm = p.children[1]; const t = [...nm.querySelectorAll('*')].find(n => !n.children.length && n.textContent.trim()); if (t) t.textContent = 'polaris'; root.insertBefore(nm, root.firstChild); root.insertBefore(globe, nm); mag.remove(); } }
+  // on slide 8 the man on his screens is the man in his film
+  if (/^w[1-4]$/.test(key)) { const ph = pics(root)[0]; if (ph) { ph.style.backgroundImage = 'url(pics/day/' + (key === 'w2' ? 'rest' : key === 'w1' ? 'curl-up' : 'after-1') + '.webp)'; ph.style.backgroundPosition = '50% 20%'; ph.style.backgroundSize = 'cover'; if (key === 'w3' || key === 'w4') putFilm(ph, 'after1'); } }
+  if (key === 'd3') putFilm(named(root, 'the pan'), 'pan');
+  // he is between jobs, as his resume says on the slide before
+  if (key === 'j3') root.querySelectorAll('div').forEach(e => { if (!e.children.length && /2023 \u2013 Present$/.test(e.textContent.trim())) e.textContent = 'March 2023 \u2013 October 2026'; });
   // the film on the tablet is one space from start to end
   if (key === 'm1') { const n = [...root.children].find(c => c.textContent.trim() === 'ways of seeing'); if (n) n.textContent = 'movie night';
     // and one film: it plays here and stops there, so its picture, its bar and its clock sit in the same place on both
@@ -255,41 +260,72 @@ const ORIGIN = (() => {
 { const o = slide(5); const t = [...o.root.children].find(c => c.style.fontSize === '40px'); if (t) t.style.top = '167px';
   const a = at(o.root, 156, 404), b = named(o.root, 'media · a finished study guide');
   film(o, a, 'woman'); film(o, b, 'guitar'); floatUp(o, [a], wide(o.root, 767, 0), AMP.film); floatUp(o, [b], wide(o.root, 767, 1), AMP.film); }
+// ---- slides 7 and 8 are one day told twice: his film, a little further back than his screens, and the line over it, in one place on both.
+// each part of the day has a clip that goes round, and one clip melts into the next ----
+let FILMED = null;
+function dayFilm(o, R, kind, lines, floor) {
+  const bar = el('div', 'abs floor', R); box(bar, 138, 864, 400, 22); bar.style.background = floor;
+  const mv = el('div', 'abs', R); mv.setAttribute('layer-name', 'media \u00b7 his day'); box(mv, 138, 405, 400, 410, 30); mv.style.overflow = 'hidden'; mv.style.isolation = 'isolate';
+  const clips = lines.map((l, i) => { const d = el('div', 'abs', mv); Object.assign(d.style, { inset: 0, borderRadius: 'inherit', background: 'url(pics/day/' + kind + '-' + (i + 1) + '.webp) 50% / cover' }); return { d, v: film({ vids: [] }, d, kind + (i + 1)) }; });
+  floatUp(o, [mv], bar, AMP.film);
+  const words = el('div', 'abs', R); words.setAttribute('layer-name', 'text \u00b7 his line'); box(words, 98, 280, 480, 96);
+  Object.assign(words.style, { display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', textAlign: 'center', font: '600 26px/34px "Inter", system-ui, sans-serif', color: '#FFFFFFE6', textWrap: 'balance' });
+  const D = { clips, mv, words, now: 0 }; let z = 1;
+  const stop = c => { c.v.pause(); c.v.classList.remove('ready'); try { c.v.currentTime = 0; } catch (e) {} c.d.style.visibility = 'hidden'; };
+  D.assets = lines.map((l, i) => 'pics/day/' + kind + '-' + (i + 1) + '.webp');
+  D.load = () => clips.forEach(c => { c.v.preload = 'auto'; });
+  D.cut = i => { D.now = i; clips.forEach((c, j) => { c.d.getAnimations().forEach(a => a.cancel()); if (j !== i) stop(c); else c.d.style.visibility = ''; }); };
+  D.run = () => play(clips[D.now].v);
+  D.melt = i => { if (i === D.now) return D.run(); D.now = i; const c = clips[i]; c.d.getAnimations().forEach(a => a.cancel()); c.d.style.zIndex = ++z; c.d.style.visibility = ''; play(c.v, 0); if (asleep()) return D.cut(i);
+    c.d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 760, easing: EASE.soft }); after(790, () => { if (D.now === i) clips.forEach((q, j) => { if (j !== i) stop(q); }); }); };
+  // between the two slides the film stays where it is, and what it was showing melts into what it shows now
+  D.take = () => { const f = FILMED; FILMED = D; if (!f || f === D || asleep()) return; const v = f.clips[f.now].v; if (v.readyState < 2) return; try { const c = document.createElement('canvas'); c.width = c.height = 640; c.getContext('2d').drawImage(v, 0, 0, 640, 640); Object.assign(c.style, { position: 'absolute', left: 0, top: '-1px', width: '100%', height: '103%', objectFit: 'cover', zIndex: 999 }); mv.appendChild(c); c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 820, easing: EASE.soft, fill: 'forwards' }).onfinish = () => c.remove(); } catch (e) {} };
+  D.quiet = () => after(420, () => { if (shown !== o) clips.forEach(c => c.v.pause()); });
+  D.say = (t, now) => { words.textContent = ''; const d = el('div', '', words); d.textContent = t; if (!now) arriveEl(d, 60, { ms: 480, blur: 4 }); };
+  D.hush = () => recedeEl(words.firstElementChild, null, { ms: 280, blur: 4 });
+  return D;
+}
+
 // 7 the same day, before northstar. every app he opens takes its own place beside the last one, and none of them go away. they
-// arrive back to back, so the row is full almost at once. the film of him and the screens run on one clock, and each part makes one of the four points
+// arrive back to back, so the row is full almost at once. each part has its own clip of him and makes one
+// of the four points. next and back walk through the parts before they leave the slide. left alone it plays through once and rests
 { const o = slide(6), R = o.root;
   const head = [...R.children].find(c => c.style.fontSize === '40px'), sec = [...R.children].find(c => c.textContent.trim() === 'the problem');
   [...R.children].forEach(c => { if (/^(chart|line)/.test(c.getAttribute('layer-name') || '')) c.remove(); });
   // its lines sit where slide 8's do
   const mid = { left: 'calc(50% + 241px)', width: '1096px', translate: '-50%' }; Object.assign(sec.style, mid, { top: '72px' }); Object.assign(head.style, mid, { top: '146px', lineHeight: '56px' });
-  const CUT = [8, 15.25, 21.5, 28.25], OUT = 0.4, FLOOR = '#2C364480';
+  const HOLD = [8, 7.5, 6.5], FLOOR = '#2C364480';
   const PARTS = [
     { line: 'interfaces don\'t take the shape we need.', kind: 'phone', apps: ['w1', 'w2', 'w3', 'w4'], at: [0, 0.45, 0.9, 1.35] },
     { line: 'models & tools are scattered across separate products.', kind: 'laptop', apps: ['j1', 'j2', 'j3', 'j4'], at: [0, 0.4, 0.8, 1.2] },
     { line: 'we download apps for everything we want to do.', kind: 'phone', apps: ['d1', 'd2', 'd3', 'd4'], at: [0, 0.4, 0.8, 1.2] },
-    { line: 'capabilities are hard to find, use, & share.', kind: 'phone', apps: ['f1', 'f2', 'f3', 'f4'], at: [0, 0.4, 0.8, 1.2] }];
-  o.assets = ['pics/day/before-first.webp', ...PARTS.flatMap(p => p.apps.map(a => 'pics/day/' + a + '.webp'))];
-  // his film, and the line over it, both centered on one another
-  const bar = el('div', 'abs floor', R); box(bar, 138, 937, 400, 20); bar.style.background = FLOOR;
-  const mv = el('div', 'abs', R); mv.setAttribute('layer-name', 'media \u00b7 his day'); box(mv, 138, 451, 400, 410, 30); mv.style.background = 'url(pics/day/before-first.webp) 50% / cover';
-  const v = film(o, mv, 'before'); floatUp(o, [mv], bar, AMP.film);
-  const words = el('div', 'abs', R); words.setAttribute('layer-name', 'text \u00b7 his line'); box(words, 98, 326, 480, 96);
-  Object.assign(words.style, { display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', textAlign: 'center', font: '600 26px/34px "Inter", system-ui, sans-serif', color: '#FFFFFFE6', textWrap: 'balance' });
-  const say = (t, now) => { words.textContent = ''; const d = el('div', '', words); d.textContent = t; if (!now) arriveEl(d, 60, { ms: 480, blur: 4 }); };
+    { line: 'capabilities are hard to find, use, & share.', kind: 'night', apps: ['film', 'f1', 'f2', 'f4'], at: [0, 0.4, 0.8, 1.2] }];
+  const D = dayFilm(o, R, 'before', PARTS, FLOOR); o.assets = [...D.assets, 'pics/movie-first.jpg', ...PARTS.flatMap(p => p.apps.filter(a => a !== 'film').map(a => 'pics/day/' + a + '.webp'))];
   // the devices: same size, same distance apart, one shadow each. four phones stand in a row, four wide screens two by two, and the
-  // two up in the sky have no shadow
-  const RIM = 10, CX = 1209, KIND = { phone: { w: 234, h: 507, r: 36, iw: 720, cols: 4, gap: 36, top: 334, floor: 937 }, laptop: { w: 456, h: 285, r: 16, iw: 1585, cols: 2, gap: 32, top: 304, floor: 984 } };
+  // two up in the sky have no shadow. they stand a little in front of his film, on the floor slide 8's devices stand on
+  const RIM = 10, CX = 1209, KIND = { phone: { w: 234, h: 507, r: 36, iw: 720, cols: 4, gap: 36, top: 392, floor: 998 }, laptop: { w: 456, h: 285, r: 16, iw: 1585, cols: 2, gap: 32, top: 283, floor: 998 },
+    // at night the film is playing on his tablet, beside the phone he keeps going back to
+    night: { w: 204, h: 442, r: 32, iw: 720, cols: 4, gap: 28, top: 457, floor: 998 }, tablet: { w: 384, h: 288, r: 20, iw: 384 } };
   const floorL = el('div', 'abs', R), cardL = el('div', 'abs', R); [floorL, cardL].forEach(l => box(l, 640, 270, 1140, 760)); floorL.setAttribute('layer-name', 'floor bars'); cardL.setAttribute('layer-name', 'his screens');
   let cards = [];
-  const open = (key, kind, still) => { const K = KIND[kind], n = cards.length, c = { key, off: [] }, W = K.w + 2 * RIM, H = K.h + 2 * RIM, col = n % K.cols, row = Math.floor(n / K.cols), x = CX - (K.cols * W + (K.cols - 1) * K.gap) / 2 + col * (W + K.gap) - 640, y = K.top + row * (H + K.gap) - 270, ground = (n + K.cols) >= 4;
-    c.sh = el('div', 'abs', floorL); box(c.sh, x, K.floor - 270, W, 20); c.fl = el('div', 'floor sh', c.sh); Object.assign(c.fl.style, { width: '100%', height: '100%', background: FLOOR }); if (!ground) c.sh.style.display = 'none';
+  const open = (key, kind, still) => { const N = KIND.night, night = kind === 'night', K = key === 'film' ? KIND.tablet : KIND[kind], G = KIND[kind], n = cards.length, c = { key, off: [] }, W = K.w + 2 * RIM, H = K.h + 2 * RIM, col = n % G.cols, row = Math.floor(n / G.cols), pw = N.w + 2 * RIM, tw = KIND.tablet.w + 2 * RIM,
+      x = (night ? CX - (tw + 3 * (pw + N.gap)) / 2 + (n ? tw + N.gap + (n - 1) * (pw + N.gap) : 0) : CX - (G.cols * W + (G.cols - 1) * G.gap) / 2 + col * (W + G.gap)) - 640, y = (night ? 925 - H + 0 : G.top + row * (H + G.gap)) - 270, ground = (n + G.cols) >= 4;
+    c.sh = el('div', 'abs', floorL); box(c.sh, x, G.floor - 270, W, 20); c.fl = el('div', 'floor sh', c.sh); Object.assign(c.fl.style, { width: '100%', height: '100%', background: FLOOR }); if (!ground) c.sh.style.display = 'none';
     c.pos = el('div', 'abs', cardL); box(c.pos, x, y, W, H);
     const g = el('div', 'fl', c.pos); g.style.setProperty('--amp', AMP.device + 'px'); c.body = el('div', 'abs', g); Object.assign(c.body.style, { inset: 0 });
     const rim = el('div', 'abs', c.body); Object.assign(rim.style, { inset: 0, borderRadius: K.r + RIM + 'px', background: '#FFFFFF5C', backdropFilter: 'blur(16px)', webkitBackdropFilter: 'blur(16px)' });
     const scr = el('div', 'abs', c.body); Object.assign(scr.style, { inset: RIM + 'px', borderRadius: K.r + 'px', overflow: 'hidden', isolation: 'isolate', background: '#fdfdfd' });
-    c.in = el('div', 'abs', scr); Object.assign(c.in.style, { left: 0, top: 0, width: K.iw + 'px', height: Math.ceil(K.h * K.iw / K.w) + 'px', transformOrigin: '0 0', transform: 'scale(' + K.w / K.iw + ')', background: 'url(pics/day/' + key + '.webp) 0 0 / 100% auto no-repeat' });
+    c.in = el('div', 'abs', scr); Object.assign(c.in.style, { left: 0, top: 0, width: K.iw + 'px', height: Math.ceil(K.h * K.iw / K.w) + 'px', transformOrigin: '0 0', transform: 'scale(' + K.w / K.iw + ')', background: key === 'film' ? '#000' : 'url(pics/day/' + key + '.webp) 0 0 / 100% auto no-repeat' });
+    if (key === 'film') player(c, still);
     if (LIFE[key] && !still) LIFE[key](c);
     cards.push(c); if (!still) { arriveEl(c.body, 0, { ms: 520, blur: 5 }); arriveEl(c.fl, 0, { ms: 520, blur: 0 }); } return c; };
+  // the film itself, playing, in an ordinary player
+  const MOVIE = el('video', 'in'); Object.assign(MOVIE, { muted: true, defaultMuted: true, loop: true, playsInline: true, preload: 'auto' }); MOVIE.setAttribute('muted', ''); MOVIE.setAttribute('playsinline', ''); if (!STILL) MOVIE.src = 'vid/movie.mp4?v=' + VER;
+  const player = c => { const f = el('div', 'abs', c.in); box(f, 0, 36, 384, 216); f.style.background = 'url(pics/movie-first.jpg) 50% / cover'; Object.assign(MOVIE.style, { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 1, borderRadius: 0 }); f.appendChild(MOVIE); play(MOVIE, 0);
+    const say = (s, x, y, a) => { const e = el('div', 'abs', c.in); Object.assign(e.style, { left: x + 'px', top: y + 'px', font: '500 10px/12px "Inter", system-ui, sans-serif', color: '#FFFFFFD9', opacity: a || 1, fontVariantNumeric: 'tabular-nums' }); e.textContent = s; return e; };
+    say('Interstellar', 18, 13).style.fontWeight = 600; const now = say('1:02:10', 18, 265), left = say('2:49:00', 324, 265, .7); const tr = el('div', 'abs', c.in); box(tr, 66, 269, 250, 3, 2); tr.style.background = '#FFFFFF40'; const on = el('div', 'abs', tr); box(on, 0, 0, 92, 3, 2); on.style.background = '#E5E7EA'; const k = el('div', 'abs', tr); box(k, 87, -4, 11, 11, 6); k.style.background = '#fff';
+    let s = 3730; c.off.push(repeat(1000, () => { s++; now.textContent = Math.floor(s / 3600) + ':' + two(Math.floor(s / 60) % 60) + ':' + two(s % 60); })); c.off.push(() => MOVIE.pause()); };
+  const two = n => String(n).padStart(2, '0');
   const shut = cs => cs.forEach(c => { c.off.forEach(f => f()); c.pos.remove(); c.sh.remove(); });
   // what each app does while it is in front. a patch of the app's own background covers what hasn't happened yet
   const patch = (c, x, y, w, h, bg) => { const p = el('div', 'abs', c.in); box(p, x, y, w, h); p.style.background = bg || '#fdfdfd'; return p; };
@@ -298,7 +334,6 @@ const ORIGIN = (() => {
     p.animate([{ translate: '0 -90px' }, { translate: '0 ' + h + 'px' }], { duration: ms, delay: 420, easing: 'linear', fill: 'both' }); };
   const caret = (x, y, w, h, bg) => c => { const p = patch(c, x, y, w, h, bg); let on = false; p.style.opacity = 0; c.off.push(repeat(480, () => { on = !on; p.style.opacity = on ? 1 : 0; })); };
   const clockAt = (x, y, w, h, st, from, step, show) => c => { const p = patch(c, x, y, w, h); Object.assign(p.style, { display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: '"Inter", system-ui, sans-serif', fontVariantNumeric: 'tabular-nums', color: '#050505', whiteSpace: 'nowrap' }, st); let n = from; p.textContent = show(n); c.off.push(repeat(1000, () => { n += step; p.textContent = show(n); })); };
-  const two = n => String(n).padStart(2, '0');
   const LIFE = {
     w1: written(0, 366, 720, 1038, 1300), d1: written(0, 366, 720, 1038, 1000), f1: written(0, 312, 720, 1090, 900), j2: written(330, 494, 1255, 398, 900),
     w3: c => { caret(394, 819, 12, 52)(c); clockAt(300, 92, 176, 46, { fontSize: '37px', fontWeight: 600, letterSpacing: '-.01em' }, 18 * 60 + 24, 1, n => '00:' + two(Math.floor(n / 60)) + ':' + two(n % 60))(c); },
@@ -308,25 +343,31 @@ const ORIGIN = (() => {
     j3: c => { const p = patch(c, 190, 452, 1196, 224, '#fefefe'); c.off.push(after(620, () => { p.style.opacity = 0; })); },
     // the texts come in one after another
     f4: c => { const ends = [268, 329, 388, 450, 510, 740, 948, 1004, 1062], p = patch(c, 0, ends[1], 720, 1064 - ends[1]); ends.slice(2).forEach((y, i) => c.off.push(after(420 + i * 210, () => { p.style.top = y + 'px'; p.style.height = 1064 - y + 'px'; }))); } };
-  const ck = clock(v, CUT[3]);
-  const first = () => { shut(cards); cards = []; say(PARTS[0].line, true); if (STILL) PARTS[0].apps.forEach(a => open(a, 'phone', true)); else open('w1', 'phone', true); };
-  o.reset = first; o.enter.push(() => { ck.reset(); if (!STILL && cards[0]) LIFE.w1(cards[0]); });
-  if (!STILL) runner(o, async w => {
-    for (let i = 0; i < PARTS.length; i++) { const p = PARTS[i], t0 = i ? CUT[i - 1] : 0, end = CUT[i] - OUT;
-      if (i || !cards.length) { while (i && ck.now() < t0) await w(30); say(p.line); open(p.apps[0], p.kind); }
-      for (let k = 1; k < p.apps.length; k++) { while (ck.now() < t0 + p.at[k] + (i ? 0 : 0.35) && ck.now() < end) await w(30); if (cards.length <= k) open(p.apps[k], p.kind); }
-      while (ck.now() < end && ck.now() >= t0) await w(30);
-      const gone = cards; cards = []; recedeEl(words.firstElementChild, null, { ms: 360, blur: 4 }); gone.forEach(c => { recedeEl(c.body, null, { ms: 360, blur: 5 }); recedeEl(c.fl, null, { ms: 360, blur: 0 }); }); after(376, () => shut(gone));
-      if (i === PARTS.length - 1) while (ck.now() > CUT[2]) await w(30); }
-  }); }
+  // one part of his day. what is up recedes first, then the cut, the line and the first app come together and the others follow
+  let part = 0, alone = true, jobs = [], turned = -1e9, last = false;
+  const later = (ms, fn) => jobs.push(after(ms, fn)), quiet = () => { jobs.forEach(f => f()); jobs = []; };
+  const follow = (i, from) => { const p = PARTS[i]; p.apps.forEach((a, k) => { if (k) later(from + p.at[k] * 1000, () => open(a, p.kind)); }); if (alone && i < PARTS.length - 1) later(from + HOLD[i] * 1000, () => { if (!alone) return; turned = DK.t; turn(i + 1); }); };
+  const turn = i => { quiet(); part = i; const p = PARTS[i], gone = cards; cards = []; gone.forEach(c => { recedeEl(c.body, null, { ms: 280, blur: 5 }); recedeEl(c.fl, null, { ms: 280, blur: 0 }); }); after(290, () => shut(gone)); D.hush(); D.melt(i);
+    later(290, () => { D.say(p.line); open(p.apps[0], p.kind); }); follow(i, 290); };
+  o.reset = () => { quiet(); shut(cards); cards = []; part = last ? PARTS.length - 1 : 0; alone = !last; turned = -1e9; const p = PARTS[part]; D.load(); D.cut(part); D.say(p.line, true);
+    (last || STILL ? p.apps : p.apps.slice(0, 1)).forEach(a => open(a, p.kind, true)); last = false; };
+  o.enter.push(() => { if (STILL) return; D.take(); D.run(); if (part === 0 && cards.length === 1) { LIFE.w1(cards[0]); follow(0, 350); } });
+  o.leave.push(() => { quiet(); D.quiet(); after(420, () => { if (shown !== o) MOVIE.pause(); }); });
+  // coming back to this slide from the one after it opens on its last part
+  o.fromAfter = () => { last = true; };
+  o.step = d => { const n = part + d; if (n < 0 || n >= PARTS.length) return false; alone = false;
+    // a press that lands just as the part turned by itself was meant for that turn
+    if (d > 0 && DK.t - turned < 700) { turned = -1e9; return true; }
+    turn(n); return true; }; }
 
-// 8 northstar is a space designed for the journey: one man's day on his own devices, in step with the film of him
+// 8 northstar is a space designed for the journey: the same day, the same four points, answered. next and back walk through its parts
 { const o = slide(7), R = o.root;
-  o.keys = ['w1', 'w2', 'w3', 'c1', 'c2', 'c3', 'j1', 'j2', 'j3', 'm1', 'm2', 'm3'];
-  const CUT = { cook: 4.5, work: 9, night: 38.13, end: 51.2 };
-  const mv = at(R, 138, 405), man = film(o, mv, 'man'); floatUp(o, [mv], wide(R, 400), AMP.film);
+  o.keys = ['w1', 'w2', 'w3', 'w4', 'j1', 'j2', 'j3', 'd1', 'd2', 'd3', 'm1', 'm2', 'm3', 'm4'];
+  const LINES = ['the interface takes the shape of his workout.', 'every model & tool he needs works in one place.', 'dinner comes together without downloading a thing.', 'he asks about a scene, sees it explained, & sends it to a friend.'];
+  const oldFilm = at(R, 138, 405), oldBar = wide(R, 400); if (oldFilm) oldFilm.remove(); if (oldBar) oldBar.remove();
+  const D = dayFilm(o, R, 'after', LINES, '#00000080'); o.assets = [...(o.assets || []), ...D.assets, 'pics/day/curl-up.webp', 'pics/day/rest.webp'];
   const P = [], G = [];
-  [0, 1, 2].forEach(i => { const m = named(R, 'media · mobile', i), g = floatUp(o, [m, named(R, 'phone outline', i)], wide(R, 298, i), AMP.device); G.push(g, g.shadow); P.push(live(m, 440, 956, true)); });
+  [0, 1, 2].forEach(i => { const m = named(R, 'media \u00b7 mobile', i), g = floatUp(o, [m, named(R, 'phone outline', i)], wide(R, 298, i), AMP.device); G.push(g, g.shadow); P.push(live(m, 440, 956, true)); });
   // the laptop is the deck's own, from the product slides, and the tablet follows its outline
   const k9 = kit(8); [...k9.children].forEach(c => { if (/^text/.test(c.getAttribute('layer-name') || '')) c.remove(); }); [...k9.children].forEach(c => R.appendChild(c));
   const lap = laptopOf(o, R); shift(lap, 128, 134, 0.86); const L = live(lap.media, 1920, 1080);
@@ -334,68 +375,59 @@ const ORIGIN = (() => {
   box(el('div', 'abs outline', padw), 0, 0, 792, 602, 36);
   const pfl = el('div', 'abs floor', R); box(pfl, 857, 972, 712, 20); pfl.classList.add('sh');
   const ps = el('div', 'abs', padw); box(ps, 16, 16, 760, 570, 22); const M = live(ps, 1366, 1024, true);
-  const ck = clock(man, CUT.end);
-  // the day opens on the phones, with their screens already up
-  const morning = () => { P[0].set('w1'); P[1].set('w2'); P[2].set('w3'); L.clear('j1'); M.clear('m1'); };
-  o.reset = () => { [lap, lap.shadow, pad, pfl].forEach(hide); G.forEach(show); morning(); };
-  o.enter.push(() => ck.reset());
-  // each part of the day ends just before the film cuts, whatever its screen is still doing, so what is leaving is gone on
-  // the cut and the device that belongs to the next shot arrives with it, its screen already on
-  const OUT = 0.4;
   // the film he is watching. it plays on the tablet, and where he stops it is the frame the question is asked over
   const movie = el('video', 'in'); Object.assign(movie, { muted: true, defaultMuted: true, playsInline: true, preload: 'auto' }); movie.setAttribute('muted', ''); movie.setAttribute('playsinline', ''); if (!STILL) movie.src = 'vid/movie.mp4?v=' + VER; movie.style.zIndex = 0;
   const roll = () => { const f = M.root && named(M.root, 'the film'); if (!f || STILL) return; window.PAUSED = null; f.insertBefore(movie, f.firstChild); play(movie, 0); };
-  // he stops it on a clear look at his face, and that exact frame stays up
   const HOLD = 3.08;
   const stop = async w => { movie.pause(); if (movie.readyState < 2) return; if (Math.abs(movie.currentTime - HOLD) < 0.8) { let ok = false; movie.addEventListener('seeked', () => { ok = true; }, { once: true }); movie.currentTime = HOLD; for (let i = 0; i < 12 && !ok; i++) await w(20); await w(30); } try { const c = document.createElement('canvas'); c.width = movie.videoWidth; c.height = movie.videoHeight; c.getContext('2d').drawImage(movie, 0, 0); window.PAUSED = c.toDataURL('image/jpeg', 0.92); const f = movie.parentNode; if (f) f.style.backgroundImage = 'url(' + window.PAUSED + ')'; } catch (e) {} };
-  o.leave.push(() => movie.pause());
-  runner(o, async w => {
-    const until = async (s, ww) => { while (ck.now() < s) await (ww || w)(40); };
-    const part = (end, fn) => { const ww = ms => { const left = (end - ck.now()) * 1000; return left <= 0 ? Promise.reject('cut') : ms <= left ? w(ms) : w(left).then(() => Promise.reject('cut')); };
-      return fn(ww).then(() => until(end), e => { if (e !== 'cut') throw e; }); };
-    if (G[0]._off) { [lap, lap.shadow, pad, pfl].forEach(away); await w(420); morning(); G.forEach(g => back(g)); }
-    await part(CUT.work - OUT, async w => {
-      // morning, the workout: each phone is its own moment of it, and each one moves on
-      await until(0.8, w); P[1].press(w, 'try 190').then(() => lift(P[1].find('try 190').parentNode)).catch(() => {});
-      await until(1.9, w); P[0].press(w, 'machine chest press').then(() => swapLook(rowOf(P[0], 'targets different muscles'), rowOf(P[0], 'targets chest'))).catch(() => {});
-      await until(2.9, w); P[2].press(w, /^start set 1$/).then(() => { swapLook(rowOf(P[2], 'slow three count down'), rowOf(P[2], 'after 60 s rest')); retext(P[2].find('1 of 3'), '2 of 3'); retext(P[2].find(/^start set 1$/), 'start set 2'); }).catch(() => {});
-      // breakfast: the list gets ticked off and the timers run
-      await until(CUT.cook - 0.33, w); P[0].to('c1', { space: true }); P[1].to('c2', { space: true }).then(() => P[1].tick('0:42', -1)); P[2].to('c3', { space: true }).then(() => { P[2].tick('1:40', -1); P[2].tick('4:15', -1); });
-      await until(6.0, w); P[0].press(w, '¾ cup milk').then(() => tickOff(P[0], '¾ cup milk', '2 croissants')).catch(() => {});
-      await until(7.1, w); P[0].press(w, 'vanilla, cinnamon, salt').then(() => tickOff(P[0], 'vanilla, cinnamon, salt', '2 croissants')).catch(() => {});
-    });
-    // sunset, the job search on the laptop. one conversation runs through the fit, the resume and every application
-    G.forEach(g => away(g)); P.forEach(p => p.rest()); await w(OUT * 1000 + 40);
-    L.set('j1', false, { hold: [/^ok, what would you change$/, /^lead with the consent flow/] }); back(lap); back(lap.shadow, 100);
-    await part(CUT.night - OUT, async w => {
-      await w(700); await L.say(w, 'ok, what would you change');
-      await w(300); await L.say(w); await w(200);
-      await L.press(w, 'tailor my resume');
-      L.lend('j3', [/^tailor my resume for lumen$/], /^four changes/); await L.say(w);
-      await L.to('j3', { hold: [/^four changes/, /^keep okra though$/, /^then i'll trim/], skip: [/^how long is my resume now$/, /^a page and a third/] });
-      await w(400); await L.say(w); await w(200);
-      await L.say(w, 'keep okra though');
-      await w(300); await L.say(w); await w(200);
-      await L.press(w, 'accept all'); flash(topPiece(L, L.find(/^Avery James$/))); await w(300);
-      await L.keepGoing(w, [['send', 'send it to lumen'], ['sheet', 'see every application'], ['talk', 'practice the interview']], 1, 'j2',
-        { hold: [/^every application is on the right/, /^where am i with everything$/, /^11 applications out/], skip: [/^lumen moved me/, /^moved them to interviewing/, /^i sent one to greenhouse/, /^added it at the bottom/, /^mosaic wants/, /^fieldnote's final/] });
-      await w(400); await L.say(w); await w(500);
-      await L.say(w); await w(250); await L.say(w); await w(300); await L.move(w, 'lumen health');
-    });
-    // night, the film on the tablet: watching, pausing to ask north about it, the bookshelf told
-    away(lap); away(lap.shadow); L.rest(); await w(OUT * 1000 + 40);
-    L.clear('j1'); M.set('m1', false); roll(); M.tick('1:02:10', 1); back(pad); back(pfl, 100);
-    await part(CUT.end - OUT, async w => {
-      for (let i = 0; i < 90 && movie.currentTime < HOLD - 0.62; i++) await w(33); await M.press(w, [M.bw * 0.085, M.bh * 0.74]); await stop(w);
-      await M.to('m2', { hold: [/^how is he moving her books$/, /^he's behind her shelf/, /^how the books fall/] });
-      await w(100); await M.say(w, 'how is he moving her books');
-      await w(300); await M.say(w); await w(200); await M.say(w);
-      await w(500); await M.press(w, 'how the books fall'); await M.to('m3'); M.tick(/^1:52/, 1);
-    });
-    away(pad); away(pfl); M.rest(); await w(OUT * 1000 + 40);
-    morning(); G.forEach(g => back(g));
-    while (ck.now() > CUT.night) await w(40);
-  });
+  // north counts with him: the path of the weight is drawn as it moves, and the number turns over at the top of each curl
+  const RISE = [0, .07, .19, .41, .67, .89, .99, 1, 1, .92, .76, .55, .35, .19, .08, .02, 0];
+  const count = () => { const ph = P[2].root && named(P[2].root, 'the exercise'), art = ph || (P[2].root && [...P[2].root.querySelectorAll('div')].find(d => d.querySelector(':scope > video'))), v = art && art.querySelector('video'), of = P[2].find('of 12'); if (!v || !of) return;
+    const num = of.previousElementSibling, ring = of.parentNode.previousElementSibling.querySelectorAll('circle')[1], C = 2 * Math.PI * 80; let n = 0, top = false; const put = () => { num.textContent = n; ring.style.transition = 'stroke-dasharray 520ms ' + EASE.water; ring.setAttribute('stroke-dasharray', Math.max(0.01, C * n / 12) + ' ' + C); }; put();
+    const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 400 402'); s.setAttribute('style', 'position:absolute;left:0;top:0;width:100%;height:100%;z-index:2'); s.innerHTML = '<path d="M78 366C40 316 26 228 52 152" fill="none" stroke="#FFFFFF" stroke-opacity=".4" stroke-width="5" stroke-linecap="round"/><path d="M78 366C40 316 26 228 52 152" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/><circle r="9" fill="#FFFFFF"/>'; art.appendChild(s);
+    const [, on] = s.querySelectorAll('path'), dot = s.querySelector('circle'), len = on.getTotalLength(); arriveEl(s, 0, { ms: 480, plain: true });
+    const film = D.clips[0].v; if (Math.abs(v.currentTime - film.currentTime) > 0.05) try { v.currentTime = film.currentTime; } catch (e) {}
+    P[2].every(() => { const T = (0.3 + v.currentTime) * 1.7 * 2, i = Math.min(15, Math.floor(T)), u = RISE[i] + (RISE[i + 1] - RISE[i]) * Math.min(1, T - i), q = on.getPointAtLength(len * u); on.setAttribute('stroke-dasharray', len * u + ' ' + len * 2); dot.setAttribute('cx', q.x); dot.setAttribute('cy', q.y);
+      if (u > 0.96 && !top) { top = true; if (n < 12) { n++; put(); } } else if (u < 0.3) top = false; }, 33); };
+  const SHOW = [
+    // the workout: he picks what to do instead, asks what he lifted last, and starts, and the phone counts for him
+    { up: G, hold: 6500, set() { P[0].set('w1'); swapLook(rowOf(P[0], 'targets different muscles'), rowOf(P[0], 'targets chest')); P[1].set('w2'); P[2].set('w3'); },
+      async run(w) { await w(700); P[0].press(w, 'dumbbell curls').then(() => swapLook(rowOf(P[0], 'targets chest'), rowOf(P[0], 'targets different muscles'))).catch(() => {});
+        await w(900); P[1].press(w, 'try 190').then(() => lift(P[1].find('try 190').parentNode)).catch(() => {}); await w(700); await P[2].press(w, /^start set 1$/); await P[2].to('w4'); count(); await w(1000); } },
+    // the job search on the laptop. one conversation runs through the fit, the resume and every application
+    { up: [lap, lap.shadow], hold: 2200, set() { L.set('j1', false, { hold: [/^ok, what would you change$/, /^lead with the consent flow/] }); },
+      async run(w) { await w(700); await L.say(w, 'ok, what would you change'); await w(300); await L.say(w); await w(200); await L.press(w, 'tailor my resume');
+        L.lend('j3', [/^tailor my resume for lumen$/], /^four changes/); await L.say(w);
+        await L.to('j3', { hold: [/^four changes/, /^keep okra though$/, /^then i'll trim/], skip: [/^how long is my resume now$/, /^a page and a third/] });
+        await w(400); await L.say(w); await w(200); await L.say(w, 'keep okra though'); await w(300); await L.say(w); await w(200);
+        await L.press(w, 'accept all'); flash(topPiece(L, L.find(/^Avery James$/))); await w(300);
+        await L.keepGoing(w, [['send', 'send it to lumen'], ['sheet', 'see every application'], ['talk', 'practice the interview']], 1, 'j2',
+          { hold: [/^every application is on the right/, /^where am i with everything$/, /^11 applications out/], skip: [/^lumen moved me/, /^moved them to interviewing/, /^i sent one to greenhouse/, /^added it at the bottom/, /^mosaic wants/, /^fieldnote's final/] });
+        await w(400); await L.say(w); await w(500); await L.say(w); await w(250); await L.say(w); await w(300); await L.move(w, 'lumen health'); } },
+    // dinner: what he has, the two things he's missing, and cooking it
+    { up: G, hold: 4500, set() { P[0].set('d1'); swapLook(rowOf(P[0], 'garlic chicken & spinach rice'), rowOf(P[0], 'spinach omelette')); P[1].set('d2'); P[2].set('d3'); },
+      async run(w) { P[2].tick('3:45', -1); P[2].tick('6:10', -1); await w(900); P[0].press(w, 'garlic chicken & spinach rice').then(() => swapLook(rowOf(P[0], 'spinach omelette'), rowOf(P[0], 'garlic chicken & spinach rice'))).catch(() => {});
+        await w(1500); await P[1].press(w, 'buy both'); lift(P[1].find('buy both').parentNode); retext(P[1].find('buy both'), 'ordered'); tickOff(P[1], 'chicken, 1 lb', 'butter'); await w(160); tickOff(P[1], 'garlic', 'butter'); await w(900); } },
+    // the film: watching, stopping to ask, the bookshelf explained, and sent to the friend who told him to watch it
+    { up: [pad, pfl], hold: 0, set() { M.set('m1', false); roll(); M.tick('1:02:10', 1); },
+      async run(w) { if (movie.paused && movie.currentTime < 0.2) play(movie); for (let i = 0; i < 90 && movie.currentTime < HOLD - 0.62; i++) await w(33); await M.press(w, [M.bw * 0.085, M.bh * 0.74]); await stop(w);
+        await M.to('m2', { hold: [/^how is he moving her books$/, /^he's behind her shelf/, /^how the books fall/] });
+        await w(100); await M.say(w, 'how is he moving her books'); await w(300); await M.say(w); await w(200); await M.say(w);
+        await w(500); await M.press(w, 'how the books fall'); await M.to('m3'); M.tick(/^1:52/, 1); await w(2600);
+        await M.press(w, [M.bw * 0.937, M.bh * 0.9414]); await M.to('m4'); await w(1000); await M.press(w, [M.bw * 0.928, M.bh * 0.8555]); retext(M.find('ok now i get it'), 'sent to marcus'); await w(600); } }];
+  const ALL = [...G, lap, lap.shadow, pad, pfl];
+  let part = 0, alone = true, tok = 0, turned = -1e9, last = false;
+  const live8 = t => ms => new Promise((res, rej) => after(ms, () => t === tok ? res() : rej('left')));
+  const play8 = async (i, w) => { try { await SHOW[i].run(w); if (!alone || i === SHOW.length - 1) return; await w(SHOW[i].hold); if (!alone) return; turned = DK.t; turn(i + 1); } catch (e) { if (e !== 'left') console.error(e); } };
+  const still8 = () => { P.forEach(p => p.rest()); L.rest(); M.rest(); };
+  // what is up recedes all the way, his film melts into the next part, and then that part's device arrives with its screen on
+  const turn = i => { const t = ++tok, w = live8(t), from = part; part = i; still8(); ALL.forEach(e => { if (!e._off) away(e); }); D.hush(); D.melt(i); if (from === 3) movie.pause();
+    (async () => { try { await w(420); ALL.forEach(hide); SHOW[i].set(); D.say(LINES[i]); SHOW[i].up.forEach((e, k) => back(e, Math.floor(k / 2) * 70)); await w(300); } catch (e) { return; } play8(i, w); })(); };
+  o.reset = () => { tok++; still8(); part = last ? SHOW.length - 1 : 0; alone = !last; last = false; turned = -1e9; ALL.forEach(hide); SHOW[part].up.forEach(show); SHOW[part].set(); D.load(); D.cut(part); D.say(LINES[part], true); };
+  o.enter.push(() => { if (STILL) return; D.take(); D.run(); const w = live8(++tok); w(450).then(() => play8(part, w)).catch(() => {}); });
+  o.leave.push(() => { tok++; movie.pause(); D.quiet(); });
+  o.fromAfter = () => { last = true; };
+  o.step = d => { const n = part + d; if (n < 0 || n >= SHOW.length) return false; alone = false; if (d > 0 && DK.t - turned < 700) { turned = -1e9; return true; } turn(n); return true; };
 }
 
 // the product slides: one laptop, in one place. north's ring takes it from space to space
@@ -744,24 +776,26 @@ const MAP = (() => {
       sel = Math.max(0, Math.min(slides.length - 1, n)); mark(); } return true; };
   return { show, close, key, get open() { return open; } };
 })();
+// next and back. a slide with parts is walked through part by part before the deck moves on
+function nav(d) { const o = slides[cur]; if (!pending && shown === o && o.step) { if (DK.hold) holdDeck(false); if (o.step(d)) { flash2(); return; } } const to = slides[cur + d]; if (d < 0 && to && to.fromAfter) to.fromAfter(); go(cur + d); }
 addEventListener('keydown', e => {
   if (e.target && e.target.tagName === 'INPUT') return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (MAP.open) { if (MAP.key(e.key)) e.preventDefault(); return; }
   if (e.key === 'g' || e.key === 'Escape') { MAP.show(); return; }
   if (e.key === 'p') { holdDeck(!DK.hold); return; }
-  if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); go(cur + 1); }
-  else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); go(cur - 1); }
+  if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); nav(1); }
+  else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); nav(-1); }
   else if (e.key === 'Home') go(0);
   else if (e.key === 'End') go(slides.length - 1);
   else if (e.key === 'f') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }
   else if (e.key === 'r' && window.toggleNote) window.toggleNote();
 });
-WR.addEventListener('click', e => { if (MAP.open) { MAP.close(); return; } if (e.clientX < WR.clientWidth * 0.12) go(cur - 1); else go(cur + 1); });
+WR.addEventListener('click', e => { if (MAP.open) { MAP.close(); return; } nav(e.clientX < WR.clientWidth * 0.12 ? -1 : 1); });
 addEventListener('mousemove', flash2);
 addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); if (window.visualViewport) visualViewport.addEventListener('resize', fit); fit(); setTimeout(fit, 400);
 </script>
-<script>if (/[?&]review/.test(location.search)) document.write('<script src="review.js?v=1222c"><\/script>');</script>
+<script>if (/[?&]review/.test(location.search)) document.write('<script src="review.js?v=1222e"><\/script>');</script>
 <script>go(Math.max(0, (parseInt(location.hash.slice(1), 10) || 1) - 1));</script>
 </body>
 </html>
