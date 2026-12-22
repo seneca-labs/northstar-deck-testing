@@ -13,12 +13,26 @@ const _sig = n => n.outerHTML.replace(/ class="[^"]*"/g, '');
 const _glass = e => !!(e.style && (e.style.backdropFilter || e.style.webkitBackdropFilter));
 const _unit = e => { const sg = e.closest && e.closest('.stage'); return sg ? Math.min(parseFloat(sg.dataset.u), 2.2) : 1; };
 const _rgb = c => (String(c).match(/[\d.]+/g) || [255, 255, 255]).slice(0, 3).map(Number);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+// the deck's own clock. it runs only while the page is really being drawn, so when the window is covered, hidden or held
+// everything stops together and picks up together, and a screen can never run ahead of the film beside it
+const DK = { t: 0, last: performance.now(), n: 0, hold: false, jobs: new Set() };
+(function beat() {
+  requestAnimationFrame(beat);
+  const now = performance.now(), d = now - DK.last; DK.last = now; DK.n++;
+  if (DK.hold) return;
+  DK.t += Math.min(d, 250);
+  for (const j of [...DK.jobs]) { if (j.at > DK.t || !DK.jobs.has(j)) continue; if (j.every) j.at = Math.max(j.at + j.every, DK.t); else DK.jobs.delete(j); try { j.fn(); } catch (e) { console.error(e); } }
+})();
+const after = (ms, fn) => { const j = { at: DK.t + ms, fn }; DK.jobs.add(j); return () => DK.jobs.delete(j); };
+const repeat = (ms, fn) => { const j = { at: DK.t + ms, fn, every: ms }; DK.jobs.add(j); return () => DK.jobs.delete(j); };
+// nobody is drawing the page: things then change without their motion, so what is on screen is always a finished slide
+const asleep = () => document.hidden || (DK.n > 5 && performance.now() - DK.last > 700);
+const sleep = ms => new Promise(r => after(ms, r));
 const PLACEHOLDER = /^(what's on your mind|something else|find a space, or ask north)$/;
 
 // arriving from depth, and receding into it
 function arriveEl(y, delay, o) {
-  if (!y || y.nodeType !== 1) return null;
+  if (!y || y.nodeType !== 1 || asleep()) return null;
   o = o || {};
   const cs = getComputedStyle(y), base = cs.filter === 'none' ? '' : cs.filter + ' ', b = (o.blur != null ? o.blur : 6) * _unit(y);
   const from = { opacity: 0 }, to = { opacity: cs.opacity };
@@ -26,7 +40,7 @@ function arriveEl(y, delay, o) {
   return y.animate([from, to], { duration: o.ms || T.enter, delay: delay || 0, easing: o.ease || EASE.settle, fill: 'backwards' });
 }
 function recedeEl(x, then, o) {
-  if (!x || x.nodeType !== 1) { if (then) then(); return null; }
+  if (!x || x.nodeType !== 1 || asleep()) { if (then) then(); return null; }
   o = o || {};
   const cs = getComputedStyle(x), base = cs.filter === 'none' ? '' : cs.filter + ' ';
   const a = x.animate([{ opacity: cs.opacity, filter: base + 'blur(0px)' }, { opacity: 0, filter: base + 'blur(' + (o.blur != null ? o.blur : 6) * _unit(x) + 'px)' }], { duration: o.ms || T.leave, easing: o.ease || EASE.soft, fill: 'forwards' });
@@ -43,7 +57,7 @@ function stage(scr, bw, bh, touch) {
   const hand = el('div', 'hand' + (touch ? ' touch' : ''), st);
   const S = { el: st, k, bw, bh, key: null, root: null, bg: '', ticks: [], hx: bw * 0.6, hy: bh * 0.66, R: null, queue: [], gen: 0, touch, parked: false, heldFrom: null };
   const kk = () => st.getBoundingClientRect().width / bw || 1;
-  const stopTicks = () => { S.ticks.forEach(clearInterval); S.ticks = []; };
+  const stopTicks = () => { S.ticks.forEach(stop => stop()); S.ticks = []; };
   const box = e => { const r = e.getBoundingClientRect(), o = st.getBoundingClientRect(), q = kk(); return { x: (r.left - o.left) / q, y: (r.top - o.top) / q, w: r.width / q, h: r.height / q }; };
   S.box = box;
 
@@ -51,7 +65,9 @@ function stage(scr, bw, bh, touch) {
     if (bg === S.bg) return; S.bg = bg;
     const l = el('div', 'skyl', sky); l.style.backgroundImage = bg;
     if (instant) { [...sky.children].forEach(c => c !== l && c.remove()); return; }
-    l.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T.sky, easing: EASE.camera }).onfinish = () => [...sky.children].forEach(c => c !== l && c.remove());
+    const under = () => { while (l.previousElementSibling) l.previousElementSibling.remove(); };
+    if (asleep()) return under();
+    l.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T.sky, easing: EASE.camera }).onfinish = under;
   }
 
   // ---- reading a board: which pieces are the frame ----
@@ -182,7 +198,6 @@ function stage(scr, bw, bh, touch) {
   S.open = async (key, opt) => { if (!S.root || S.parked) S.set(key, true, opt); else if (S.key !== key) await S.to(key, opt); else if (opt && opt.hold && S.R.thread && !S.queue.length) S.queue = holdRows(S.R.thread, opt.hold); return S; };
 
   // ---- turning one board into another ----
-  const dist = (x, y) => { const a = box(x), b = box(y); return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)); };
   function restyle(x, y, hold) {
     const sy = y.getAttribute('style') || ''; if ((x.getAttribute('style') || '') === sy) return;
     const keep = hold ? ['left', 'top', 'right', 'bottom', 'width', 'height'].map(p => [p, x.style[p]]) : [];
@@ -221,6 +236,25 @@ function stage(scr, bw, bh, touch) {
     const geo = c => c.tagName + '|' + ['left', 'top', 'width', 'height', 'backgroundColor'].map(p => c.style[p]).join('|') + '|' + (c.style.backgroundImage || '').slice(0, 90);
     const ga = new Map(); [...S.root.children].forEach(x => { if (!usedA.has(x) && x.children.length && _px(x.style.width)) ga.set(geo(x), x); });
     [...N.root.children].forEach(y => { if (usedB.has(y) || !y.children.length) return; const x = ga.get(geo(y)); if (x && !usedA.has(x)) { pairs.push([x, y, 'box']); usedA.add(x); usedB.add(y); } });
+    // nothing travels across a screen. a piece both boards draw in the same place holds still. one the next board draws
+    // somewhere else, or at another size, leaves where it is and comes back where it belongs. the toolbar is two pieces,
+    // the tools and the arrows, and along one conversation the arrows keep their place so the tools stay lined up with them
+    const close = (a, b, d) => Math.abs(a.x - b.x) <= d && Math.abs(a.y - b.y) <= d, sameSize = (a, b) => Math.abs(a.w - b.w) <= 2 && Math.abs(a.h - b.h) <= 2;
+    const boxes = new Map(); const bx = e => { if (!boxes.has(e)) boxes.set(e, box(e)); return boxes.get(e); };
+    const hasNav = top(A.nav, S.root) && top(B.nav, N.root), navHeld = hasNav && close(bx(A.nav), bx(B.nav), same ? 64 : 2) && sameSize(bx(A.nav), bx(B.nav));
+    const off = navHeld ? { x: bx(A.nav).x - bx(B.nav).x, y: bx(A.nav).y - bx(B.nav).y } : { x: 0, y: 0 };
+    const FRAME = new Set(['name', 'clock', 'composer', 'handle', 'bar', 'chat']);
+    const stays = ([x, y, r]) => {
+      if (r === 'same' || r === 'thread' || r === 'ring' || r === 'globe') return true;
+      const a = bx(x), b = bx(y);
+      if (r === 'nav') return navHeld;
+      if (r === 'tools') { const t = { x: b.x + off.x, y: b.y + off.y, w: b.w, h: b.h }; return hasNav && close(a, t, 2) && sameSize(a, t); }
+      if (r === 'handle' && !!A.chat !== !!B.chat) return false;
+      if (FRAME.has(r)) return same || (close(a, b, 40) && (r === 'name' || r === 'clock' || sameSize(a, b)));
+      return close(a, b, 2) && sameSize(a, b);
+    };
+    for (let i = pairs.length - 1; i >= 0; i--) if (!stays(pairs[i])) { usedA.delete(pairs[i][0]); usedB.delete(pairs[i][1]); pairs.splice(i, 1); }
+    if (navHeld && B.tools && !usedB.has(B.tools) && B.tools.parentNode === N.root && (off.x || off.y)) { const b = bx(B.tools); Object.assign(B.tools.style, { left: (b.x + off.x) + 'px', top: (b.y + off.y) + 'px', right: 'auto', bottom: 'auto' }); }
     const leaving = [...S.root.children].filter(x => !usedA.has(x)), fresh = [...N.root.children].filter(y => !usedB.has(y));
     // first, everything that is going leaves, completely
     const plans = [], fades = [];
@@ -233,17 +267,9 @@ function stage(scr, bw, bh, touch) {
     // then the screen is the next one: what holds takes its new look, what is new arrives
     leaving.forEach(x => x.remove());
     [...S.root.children].forEach(c => c.classList.remove('dim'));
-    const navHeld = top(A.nav, S.root) && top(B.nav, N.root) && same && dist(A.nav, B.nav) <= 64, navBox = navHeld ? box(A.nav) : null, bn = navHeld ? box(B.nav) : null, bt = navHeld && B.tools ? box(B.tools) : null;
-    const pill = (x, y, to) => { const f = box(x); x.setAttribute('style', y.getAttribute('style') || ''); x.style.left = to.x + 'px'; x.style.top = to.y + 'px';
-      if (Math.abs(f.x - to.x) > 0.5 || Math.abs(f.y - to.y) > 0.5 || Math.abs(f.w - to.w) > 0.5) x.animate([{ left: f.x + 'px', top: f.y + 'px', width: f.w + 'px' }, { left: to.x + 'px', top: to.y + 'px', width: to.w + 'px' }], { duration: T.camera, easing: EASE.camera }); };
     pairs.forEach(([x, y, r]) => {
       if (r === 'same' || r === 'thread' && false) return;
-      if (r === 'nav') { const t = box(y); pill(x, y, navHeld ? { x: navBox.x, y: navBox.y, w: t.w } : t); return; }
-      if (r === 'tools') { const t = box(y), n = top(B.nav, N.root) ? box(B.nav) : null; pill(x, y, navHeld && n ? { x: navBox.x - (n.x - t.x), y: navBox.y + (t.y - n.y), w: t.w } : t); return; }
-      if (r === 'named') { restyle(x, y, false); return; }
-      // the drag bar rides the top of the conversation, so it travels when the conversation opens or closes
-      if (r === 'handle' && (!!A.chat !== !!B.chat)) { restyle(x, y, false); return; }
-      restyle(x, y, same || dist(x, y) <= 40);
+      restyle(x, y, true);
     });
     fades.forEach(a => a.cancel());
     plans.forEach(pl => pl.forEach(p => {
@@ -316,7 +342,8 @@ function stage(scr, bw, bh, touch) {
     return thumbs[key] = best ? 'background-image:url(' + best + ');background-position:50% 30%;background-size:cover' : 'background-image:' + r.style.backgroundImage; };
   // north's ring opens its list bare over the room: where you have been today, a picture, what it was, and the space
   S.ringTo = async (w, rows, pick, key, opt) => {
-    const r = S.R && S.R.ring; if (!r) { await S.to(key, opt); return; }
+    const r = S.R && S.R.ring; if (!r || S.rung) { S.rest(); await S.to(key, Object.assign({ space: true }, opt)); return; }
+    S.rung = true;
     await S.move(w, r);
     const b = box(r), oc = getComputedStyle(r).outlineColor, ink = 'rgb(' + _rgb(oc).join(',') + ')', tool = toolRGB();
     const oc0 = r.style.outlineColor; r.style.transition = 'outline-color 180ms ease'; r.style.outlineColor = ink;
@@ -370,15 +397,15 @@ function stage(scr, bw, bh, touch) {
     const e = t && t.nodeType ? t : S.find(t); if (!e) return;
     let node = null; const tw = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); for (let n = tw.nextNode(); n; n = tw.nextNode()) if (/\d+:\d\d/.test(n.nodeValue)) { node = n; break; }
     if (!node) return;
-    S.ticks.push(setInterval(() => {
+    S.ticks.push(repeat(every || 1000, () => {
       node.nodeValue = node.nodeValue.replace(/(\d+):(\d\d)(?::(\d\d))?/, (m, a, b, c) => {
         let s = c != null ? (+a) * 3600 + (+b) * 60 + (+c) : (+a) * 60 + (+b); s = Math.max(0, s + dir);
         if (c != null) return Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
         return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
       });
-    }, every || 1000));
+    }));
   };
-  S.every = (fn, ms) => { S.ticks.push(setInterval(fn, ms)); };
+  S.every = (fn, ms) => { S.ticks.push(repeat(ms, fn)); };
   return S;
 }
 
@@ -386,8 +413,8 @@ function stage(scr, bw, bh, touch) {
 function runner(o, fn) {
   let tok = 0;
   o.enter.push(() => {
-    const t = ++tok;
-    const w = ms => new Promise((res, rej) => setTimeout(() => t === tok ? res() : rej('left'), ms));
+    const t = ++tok; if (o.S) o.S.rung = false;
+    const w = ms => new Promise((res, rej) => after(ms, () => t === tok ? res() : rej('left')));
     // if a step of a script fails, the script starts its loop over, so a screen never freezes mid-flow
     (async () => { while (t === tok) { try { await fn(w); } catch (e) { if (e === 'left') return; console.error(e); await sleep(1200); } } })();
   });

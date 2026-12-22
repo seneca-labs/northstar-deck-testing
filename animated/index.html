@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>northstar deck</title>
+<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <link rel="stylesheet" href="board.css">
 <style>
@@ -33,7 +34,7 @@
   .stage .sky, .stage .skyl, .stage .host, .stage .over, .stage .meas { position: absolute; inset: 0; }
   .stage .meas { visibility: hidden; }
   .stage .host > div > * { transition: filter 380ms cubic-bezier(.4,0,.6,1), opacity 380ms cubic-bezier(.4,0,.6,1); }
-  .stage .host > div > .mv, .stage .mv { transition: all 760ms cubic-bezier(.4,0,.1,1); }
+  .stage .host > div > .mv, .stage .mv { transition: background-color 760ms cubic-bezier(.4,0,.1,1), color 760ms cubic-bezier(.4,0,.1,1), border-color 760ms cubic-bezier(.4,0,.1,1), outline-color 760ms cubic-bezier(.4,0,.1,1), box-shadow 760ms cubic-bezier(.4,0,.1,1), opacity 760ms cubic-bezier(.4,0,.1,1); }
   .stage .host > div > .dim { filter: blur(10px) !important; opacity: 0.3 !important; }
   .stage .host > div > .bf { translate: 0 calc(var(--f, 0) * 7px); }
   .stage .host > div > .bs { scale: calc(1 + var(--f, 0) * 0.06) calc(1 + var(--f, 0) * 0.16); }
@@ -41,6 +42,20 @@
   .hand { position: absolute; left: 0; top: 0; width: calc(24 * var(--u)); height: calc(24 * var(--u)); margin: calc(-12 * var(--u)) 0 0 calc(-12 * var(--u)); box-sizing: border-box; border-radius: 50%; border: calc(4.6 * var(--u)) solid #FFFFFF; opacity: 0; z-index: 6; filter: drop-shadow(0 calc(1 * var(--u)) calc(3 * var(--u)) #0006); }
   .hand.touch { width: calc(30 * var(--u)); height: calc(30 * var(--u)); margin: calc(-15 * var(--u)) 0 0 calc(-15 * var(--u)); border-width: calc(5 * var(--u)); border-color: #FFFFFFE0; }
   .ripple { position: absolute; width: calc(56 * var(--u)); height: calc(56 * var(--u)); margin: calc(-28 * var(--u)) 0 0 calc(-28 * var(--u)); box-sizing: border-box; border-radius: 50%; border: calc(2 * var(--u)) solid #fff; opacity: 0; z-index: 6; }
+  /* north's ring, in one place on every slide. it opens the map of the deck */
+  #north { position: absolute; left: 1759px; top: 67px; width: 64px; height: 64px; z-index: 30; cursor: pointer; border: 0; padding: 0; background: none; -webkit-appearance: none; appearance: none; outline: none; }
+  #north::before { content: ""; position: absolute; left: 20px; top: 20px; width: 24px; height: 24px; box-sizing: border-box; margin: -5px; width: 34px; height: 34px; border: 5px solid #E9E9EB80; border-radius: 50%; transition: border-color 180ms cubic-bezier(.2,0,0,1); }
+  #north:hover::before, #north:focus-visible::before, #north.on::before { border-color: #FFFFFF; }
+  #map { position: absolute; left: 40px; top: 152px; width: 1840px; box-sizing: border-box; padding: 30px; border-radius: 52px; z-index: 29; display: none; grid-template-columns: repeat(7, 1fr); gap: 26px 20px; background: #4B607CCC; -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); }
+  #map.night { background: #50555ECC; }
+  #map.on { display: grid; }
+  #map button { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 12px; }
+  #map .pic { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 22px; background-size: cover; background-position: 50%; outline: 0 solid #FFFFFF00; outline-offset: 0; transition: outline-color 180ms cubic-bezier(.2,0,0,1); }
+  #map button .pic { outline: 4px solid #FFFFFF00; outline-offset: 4px; }
+  #map button:hover .pic, #map button.sel .pic { outline-color: #FFFFFF80; }
+  #map button.here .pic { outline-color: #FFFFFF; }
+  #map .nm { display: flex; gap: 9px; padding-left: 6px; font: 600 19px/24px "Inter", system-ui, sans-serif; color: #FFFFFF; white-space: nowrap; }
+  #map .nm i { font-style: normal; opacity: .7; min-width: 14px; font-variant-numeric: tabular-nums; }
   #count { position: fixed; right: 18px; top: 14px; font: 500 12px/1 -apple-system, "Inter", sans-serif; color: #fff; opacity: 0; transition: opacity .5s ease; letter-spacing: .04em; pointer-events: none; }
   #count.show { opacity: .45; }
   /* review: a voice note on each slide */
@@ -61,8 +76,8 @@
 </style>
 </head>
 <body>
-<script src="slides-data.js?v=1221f"></script>
-<script src="boards-data.js?v=1221f"></script>
+<script src="slides-data.js?v=1221g"></script>
+<script src="boards-data.js?v=1221g"></script>
 <div id="wrap"><div id="skyT"></div><div id="skyB"></div><div id="sky"></div><canvas id="rain"></canvas><div id="fit"></div></div>
 <div id="count"></div>
 <div id="rev"><button id="recb" title="record a voice note for this slide (r)"><span class="dot"></span><span id="recl">voice note</span></button><span class="where" id="revw"></span><span class="said" id="revs"></span><input id="revt" placeholder="or type a note, enter to save"><button id="revc" style="display:none">copy notes</button></div>
@@ -72,10 +87,10 @@ const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cl
 const box = (e, x, y, w, h, r) => { Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); if (r != null) e.style.borderRadius = typeof r === 'number' ? r + 'px' : r; return e; };
 const HOSTED = /github\.io$/.test(location.hostname) || /[?&]hosted/.test(location.search);
 const STILL = /[?&]still/.test(location.search);
-const VER = '1221f';
+const VER = '1221g';
 const slides = [];
 </script>
-<script src="engine.js?v=1221f"></script>
+<script src="engine.js?v=1221g"></script>
 <script>
 // ---- the slides are the final deck's own code. each helper below finds a piece of a slide by its layer name ----
 const kit = i => parseHTML(SD[i].html);
@@ -83,11 +98,16 @@ const named = (root, name, nth) => [...root.querySelectorAll('[layer-name^="' + 
 const at = (root, x, y) => [...root.children].find(c => Math.abs(_px(c.style.left) - x) < 3 && Math.abs(_px(c.style.top) - y) < 3);
 const wide = (root, w, nth) => [...root.children].filter(c => (c.getAttribute('layer-name') || '') === 'floor bar' && Math.abs(_px(c.style.width) - w) < 3)[nth || 0];
 const AMP = { film: 16, device: 8, card: 12 };
+const SECTION = /^(our origin|our philosophy|the problem|northstar|product|putting it to the test|why now|our go to market|business model|competitive landscape|team|the round)$/;
 function slide(i) {
   const d = SD[i], s = el('div', 'slide', F), root = kit(i);
   const o = { el: s, root, sky: root.style.backgroundImage, name: d.name.replace(/^run \d+ · /, ''), vids: [], enter: [], leave: [], keys: [], assets: d.assets, reset: null };
   root.style.backgroundImage = 'none'; root.style.overflow = 'visible';
   const rain = named(root, 'rain'); if (rain) { rain.remove(); o.rain = true; }
+  // the section's name reads without competing with the line under it. it needs a little more on the light skies
+  [...root.children].forEach(c => { if (SECTION.test(c.textContent.trim()) && /^#FFFFFF1A$|^rgba\(255, 255, 255, 0\.1\d*\)$/i.test(c.style.color || getComputedStyle(c).color)) c.style.color = /day|cloudy/.test(d.name) ? '#FFFFFFA6' : '#FFFFFF80'; });
+  // north's ring is one ring for the whole deck, so the ones drawn on single slides come off
+  [...root.children].forEach(c => { if (!c.children.length && c.style.outlineStyle === 'solid' && _px(c.style.width) === 24 && _px(c.style.height) === 24) c.remove(); });
   s.appendChild(root); slides.push(o);
   return o;
 }
@@ -111,17 +131,17 @@ function play(v, from) { try { if (from != null) v.currentTime = from; } catch (
 // a slide's screens run on their own clock and the film beside them follows it, so a film that stalls or loads late never
 // stops the screens, and the two stay in step
 function clock(v, len) {
-  let t0 = performance.now();
-  const now = () => ((performance.now() - t0) / 1000) % len;
-  setInterval(() => { if (STILL || v.paused || v.readyState < 2 || !shown || !shown.vids.includes(v)) return; const d = Math.abs(v.currentTime - now()); if (d > 0.7 && d < len - 0.7) { try { v.currentTime = now(); } catch (e) {} } }, 700);
-  return { reset() { t0 = performance.now() - ((!v.paused && v.readyState >= 2) ? (v.currentTime || 0) : 0) * 1000; }, now };
+  let t0 = DK.t, moved = -1e9;
+  const now = () => ((DK.t - t0) / 1000) % len;
+  repeat(250, () => { if (STILL || v.paused || v.seeking || v.readyState < 2 || !shown || !shown.vids.includes(v) || DK.t - moved < 1200) return; const d = Math.abs(v.currentTime - now()); if (d > 0.3 && d < len - 0.3) { moved = DK.t; try { v.currentTime = now(); } catch (e) {} } });
+  return { reset() { t0 = DK.t - ((!v.paused && v.readyState >= 2) ? (v.currentTime || 0) : 0) * 1000; moved = -1e9; }, now };
 }
 // a device's screen, emptied of the picture the slide was drawn with, ready for a live board
 function screenOf(node) { node.textContent = ''; node.style.backgroundImage = 'none'; node.classList.add('screen'); node._w = _px(node.style.width); node._h = _px(node.style.height); return node; }
 function laptopOf(o, root) { root = root || o.root; const media = named(root, 'media · desktop'), g = floatUp(o, [media, named(root, 'mac outline · lid'), named(root, 'mac outline · base')], wide(root, 1142) || wide(root, 1170), AMP.device); g.media = media; return g; }
 const shift = (g, dx, dy, k) => { g.style.transformOrigin = '0 0'; g.style.transform = 'translate(' + dx + 'px,' + dy + 'px)' + (k ? ' scale(' + k + ')' : ''); const h = g.shadow, q = k || 1; if (h) ['left', 'top', 'width', 'height'].forEach((p, i) => { h.style[p] = (_px(h.style[p]) * q + (i === 0 ? dx : i === 1 ? dy : 0)) + 'px'; }); };
 // pieces leaving a slide and coming back to it, all the way out before anything else comes in
-const away = e => { if (!e || e._off) return; e._off = true; const a = recedeEl(e, null, { ms: 640 }); a.onfinish = () => { if (e._off) e.style.visibility = 'hidden'; a.cancel(); }; };
+const away = e => { if (!e || e._off) return; e._off = true; const a = recedeEl(e, null, { ms: 640 }); if (!a) { e.style.visibility = 'hidden'; return; } a.onfinish = () => { if (e._off) e.style.visibility = 'hidden'; a.cancel(); }; };
 const back = (e, d) => { if (!e || !e._off) return; e._off = false; e.style.visibility = ''; arriveEl(e, d || 0, { ms: 980, blur: 7 }); };
 const hide = e => { if (e) { e._off = true; e.getAnimations().forEach(a => a.cancel()); e.style.visibility = 'hidden'; } return e; };
 const show = e => { if (e) { e._off = false; e.getAnimations().forEach(a => a.cancel()); e.style.visibility = ''; } return e; };
@@ -164,7 +184,7 @@ const retext = (e, t) => { if (!e) return; const n = [...e.childNodes].find(c =>
 const lift = e => { if (!e) return; const m = (getComputedStyle(e).backgroundColor.match(/[\d.]+/g) || [120, 130, 140]).map(Number), al = m.length > 3 ? m[3] : 1; e.style.transition = 'background-color 180ms ' + EASE.tactile; e.style.backgroundColor = al < 0.95 ? 'rgba(' + m.slice(0, 3).join(',') + ',' + Math.min(1, al + 0.3) + ')' : 'rgb(' + m.slice(0, 3).map(v => Math.round(v + (255 - v) * 0.27)).join(',') + ')'; };
 const tickOff = (S, label, done) => { const row = S.find(label), d = S.find(done); if (!row || !d || !row.previousElementSibling || !d.previousElementSibling) return; const a = row.previousElementSibling, b = d.previousElementSibling.cloneNode(true); row.parentNode.replaceChild(b, a); b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 448, easing: EASE.water }); };
 const topPiece = (S, e) => { while (e && e.parentNode !== S.root) e = e.parentNode; return e; };
-const loop = (S, e, frames, ms, o) => { if (!e) return; const a = e.animate(frames, Object.assign({ duration: ms, iterations: Infinity, easing: 'linear' }, o || {})); S.ticks.push(setInterval(() => { if (!e.isConnected) a.cancel(); }, 2000)); return a; };
+const loop = (S, e, frames, ms, o) => { if (!e) return; const a = e.animate(frames, Object.assign({ duration: ms, iterations: Infinity, easing: 'linear' }, o || {})); S.ticks.push(repeat(2000, () => { if (!e.isConnected) a.cancel(); })); return a; };
 
 // 1 title
 { const o = slide(0); floatUp(o, [named(o.root, 'big dipper')], named(o.root, 'Star shadows core'), 14); }
@@ -209,7 +229,7 @@ const ORIGIN = (() => {
         v.addEventListener('playing', run, { once: true }); v.addEventListener('canplay', run, { once: true }); later(run, 1500); }, wait); });
     if (!here) later(() => { live = false; S.vids.forEach(v => v.pause()); }, 760);
   }
-  return { go, pics, vids: S.vids };
+  return { go, pics, vids: S.vids, layer };
 })();
 
 // 5 our philosophy
@@ -242,44 +262,55 @@ const ORIGIN = (() => {
   const morning = () => { P[0].set('w1'); P[1].set('w2'); P[2].set('w3'); L.clear('j1'); M.clear('m1'); };
   o.reset = () => { [lap, lap.shadow, pad, pfl].forEach(hide); G.forEach(show); morning(); };
   o.enter.push(() => ck.reset());
+  // each part of the day ends just before the film cuts, whatever its screen is still doing, so what is leaving is gone on
+  // the cut and the device that belongs to the next shot arrives with it, its screen already on
+  const OUT = 0.6;
   runner(o, async w => {
-    const until = async s => { while (ck.now() < s) await w(40); };
-    if (!pad._off) { away(pad); away(pfl); M.rest(); await w(720); morning(); G.forEach(g => back(g)); await until(0.2); }
-    // morning, the workout: each phone is its own moment of it, and each one moves on
-    await until(0.8); P[1].press(w, 'try 190').then(() => lift(P[1].find('try 190').parentNode)).catch(() => {});
-    await until(1.9); P[0].press(w, 'machine chest press').then(() => swapLook(rowOf(P[0], 'targets different muscles'), rowOf(P[0], 'targets chest'))).catch(() => {});
-    await until(2.9); P[2].press(w, /^start set 1$/).then(() => { swapLook(rowOf(P[2], 'slow three count down'), rowOf(P[2], 'after 60 s rest')); retext(P[2].find('1 of 3'), '2 of 3'); retext(P[2].find(/^start set 1$/), 'start set 2'); }).catch(() => {});
-    // breakfast: the list gets ticked off and the timers run
-    await until(CUT.cook - 0.5); P[0].to('c1', { space: true }); P[1].to('c2', { space: true }).then(() => P[1].tick('0:42', -1)); P[2].to('c3', { space: true }).then(() => { P[2].tick('1:40', -1); P[2].tick('4:15', -1); });
-    await until(6.2); P[0].press(w, '¾ cup milk').then(() => tickOff(P[0], '¾ cup milk', '2 croissants')).catch(() => {});
-    await until(7.4); P[0].press(w, 'vanilla, cinnamon, salt').then(() => tickOff(P[0], 'vanilla, cinnamon, salt', '2 croissants')).catch(() => {});
-    // sunset, the job search. the phones go back, the laptop comes in, then its screen. one conversation runs through
-    // the fit, the resume and every application
-    await until(CUT.work - 0.6); G.forEach(g => away(g)); P.forEach(p => p.rest()); await w(680); back(lap); back(lap.shadow, 100); await w(640);
-    L.set('j1', true, { hold: [/^ok, what would you change$/, /^lead with the consent flow/] });
-    await until(11.0); await L.say(w, 'ok, what would you change');
-    await w(420); await L.say(w);
-    await until(15.4); await L.press(w, 'tailor my resume');
-    L.lend('j3', [/^tailor my resume for lumen$/], /^four changes/); await L.say(w);
-    await L.to('j3', { hold: [/^four changes/, /^keep okra though$/, /^then i'll trim/], skip: [/^how long is my resume now$/, /^a page and a third/] });
-    await w(700); await L.say(w);
-    await until(19.6); await L.say(w, 'keep okra though');
-    await w(420); await L.say(w);
-    await until(23.3); await L.press(w, 'accept all'); flash(topPiece(L, L.find(/^Avery James$/)));
-    await until(24.9); await L.keepGoing(w, [['send', 'send it to lumen'], ['sheet', 'see every application'], ['talk', 'practice the interview']], 1, 'j2',
-      { hold: [/^every application is on the right/, /^where am i with everything$/, /^11 applications out/], skip: [/^lumen moved me/, /^moved them to interviewing/, /^i sent one to greenhouse/, /^added it at the bottom/, /^mosaic wants/, /^fieldnote's final/] });
-    await w(800); await L.say(w);
-    await w(500); await L.say(w, 'where am i with everything');
-    await w(420); await L.say(w); await w(500); await L.move(w, 'lumen health');
+    const until = async (s, ww) => { while (ck.now() < s) await (ww || w)(40); };
+    const part = (end, fn) => { const ww = ms => { const left = (end - ck.now()) * 1000; return left <= 0 ? Promise.reject('cut') : ms <= left ? w(ms) : w(left).then(() => Promise.reject('cut')); };
+      return fn(ww).then(() => until(end), e => { if (e !== 'cut') throw e; }); };
+    if (G[0]._off) { [lap, lap.shadow, pad, pfl].forEach(away); await w(640); morning(); G.forEach(g => back(g)); }
+    await part(CUT.work - OUT, async w => {
+      // morning, the workout: each phone is its own moment of it, and each one moves on
+      await until(0.8, w); P[1].press(w, 'try 190').then(() => lift(P[1].find('try 190').parentNode)).catch(() => {});
+      await until(1.9, w); P[0].press(w, 'machine chest press').then(() => swapLook(rowOf(P[0], 'targets different muscles'), rowOf(P[0], 'targets chest'))).catch(() => {});
+      await until(2.9, w); P[2].press(w, /^start set 1$/).then(() => { swapLook(rowOf(P[2], 'slow three count down'), rowOf(P[2], 'after 60 s rest')); retext(P[2].find('1 of 3'), '2 of 3'); retext(P[2].find(/^start set 1$/), 'start set 2'); }).catch(() => {});
+      // breakfast: the list gets ticked off and the timers run
+      await until(CUT.cook - 0.5, w); P[0].to('c1', { space: true }); P[1].to('c2', { space: true }).then(() => P[1].tick('0:42', -1)); P[2].to('c3', { space: true }).then(() => { P[2].tick('1:40', -1); P[2].tick('4:15', -1); });
+      await until(6.0, w); P[0].press(w, '¾ cup milk').then(() => tickOff(P[0], '¾ cup milk', '2 croissants')).catch(() => {});
+      await until(7.1, w); P[0].press(w, 'vanilla, cinnamon, salt').then(() => tickOff(P[0], 'vanilla, cinnamon, salt', '2 croissants')).catch(() => {});
+    });
+    // sunset, the job search on the laptop. one conversation runs through the fit, the resume and every application
+    G.forEach(g => away(g)); P.forEach(p => p.rest()); await w(OUT * 1000 + 40);
+    L.set('j1', false, { hold: [/^ok, what would you change$/, /^lead with the consent flow/] }); back(lap); back(lap.shadow, 100);
+    await part(CUT.night - OUT, async w => {
+      await w(700); await L.say(w, 'ok, what would you change');
+      await w(300); await L.say(w); await w(200);
+      await L.press(w, 'tailor my resume');
+      L.lend('j3', [/^tailor my resume for lumen$/], /^four changes/); await L.say(w);
+      await L.to('j3', { hold: [/^four changes/, /^keep okra though$/, /^then i'll trim/], skip: [/^how long is my resume now$/, /^a page and a third/] });
+      await w(400); await L.say(w); await w(200);
+      await L.say(w, 'keep okra though');
+      await w(300); await L.say(w); await w(200);
+      await L.press(w, 'accept all'); flash(topPiece(L, L.find(/^Avery James$/))); await w(300);
+      await L.keepGoing(w, [['send', 'send it to lumen'], ['sheet', 'see every application'], ['talk', 'practice the interview']], 1, 'j2',
+        { hold: [/^every application is on the right/, /^where am i with everything$/, /^11 applications out/], skip: [/^lumen moved me/, /^moved them to interviewing/, /^i sent one to greenhouse/, /^added it at the bottom/, /^mosaic wants/, /^fieldnote's final/] });
+      await w(400); await L.say(w); await w(500);
+      await L.say(w); await w(250); await L.say(w); await w(300); await L.move(w, 'lumen health');
+    });
     // night, the film on the tablet: watching, pausing to ask north about it, the bookshelf told
-    await until(CUT.night - 0.6); away(lap); away(lap.shadow); L.rest(); await w(680); back(pad); back(pfl, 100); L.clear('j1'); await w(640); M.set('m1', true); M.tick('18:42', 1);
-    await until(40.8); await M.press(w, [M.bw * 0.085, M.bh * 0.748]);
-    await M.to('m2', { hold: [/^how is he moving her books$/, /^he's behind her shelf/, /^how the books fall/] });
-    await until(42.8); await M.say(w, 'how is he moving her books');
-    await w(420); await M.say(w); await w(300); await M.say(w);
-    await until(48.2); await M.press(w, 'how the books fall'); await M.to('m3'); M.tick(/^1:52/, 1);
-    while (ck.now() > CUT.night) await w(50);
-    M.rest();
+    away(lap); away(lap.shadow); L.rest(); await w(OUT * 1000 + 40);
+    L.clear('j1'); M.set('m1', false); M.tick('18:42', 1); back(pad); back(pfl, 100);
+    await part(CUT.end - OUT, async w => {
+      await w(1300); await M.press(w, [M.bw * 0.085, M.bh * 0.748]);
+      await M.to('m2', { hold: [/^how is he moving her books$/, /^he's behind her shelf/, /^how the books fall/] });
+      await w(150); await M.say(w, 'how is he moving her books');
+      await w(420); await M.say(w); await w(300); await M.say(w);
+      await w(700); await M.press(w, 'how the books fall'); await M.to('m3'); M.tick(/^1:52/, 1);
+    });
+    away(pad); away(pfl); M.rest(); await w(OUT * 1000 + 40);
+    morning(); G.forEach(g => back(g));
+    while (ck.now() > CUT.night) await w(40);
   });
 }
 
@@ -368,8 +399,7 @@ const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.k
     [m, ol, fb].forEach(c => R.appendChild(c)); const g = floatUp(o, [m, ol], fb, AMP.device); shift(g, 669 + i * 292 - 662 * 0.872, 262 - 314 * 0.872, 0.872); PG.push(g, fb); const s = live(m, 440, 956, true); PH.push(s); });
   o.reset = () => { PG.forEach(hide); show(o.lap); show(o.lap.shadow); PH.forEach((p, i) => p.clear(keys[i])); };
   // nia is placing her lamp: it moves through the room under her cursor and settles where she leaves it
-  const placeLamp = () => { const tag = S.find(/^nia$/, 1) || S.find(/^nia$/); let lamp = tag; while (lamp && lamp.parentNode !== S.root) { if (/solid/.test(lamp.style.outlineStyle + lamp.style.borderStyle) || /inset/.test(lamp.style.boxShadow)) break; lamp = lamp.parentNode; }
-    const piece = [...S.root.children].find(c => { const b = S.box(c); return b.w > 90 && b.w < 260 && b.h > 120 && b.h < 320 && b.x > 900 && b.x < 1400 && b.y > 380; }) || lamp;
+  const placeLamp = () => { const tag = S.root.querySelector('[layer-name="nia"]'), piece = tag && tag.parentNode;
     if (!piece) return; piece._still = true;
     piece.animate([{ transform: 'translate(-250px, -40px)' }, { transform: 'translate(-250px, -40px)', offset: 0.08 }, { transform: 'translate(-120px, 26px)', offset: 0.4, easing: EASE.water }, { transform: 'translate(-120px, 26px)', offset: 0.5 }, { transform: 'translate(0px, 0px)', offset: 0.86, easing: EASE.water }, { transform: 'translate(0px, 0px)' }], { duration: 6400, easing: EASE.water, fill: 'backwards' }); };
   runner(o, async w => {
@@ -511,7 +541,8 @@ function fit() {
 }
 function setSky(o) {
   if (o.sky !== skyNow) { skyNow = o.sky; const l = el('div', '', SKY); l.style.backgroundImage = o.sky;
-    l.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1300, easing: EASE.camera }).onfinish = () => [...SKY.children].forEach(c => c !== l && c.remove());
+    const under = () => { while (l.previousElementSibling) l.previousElementSibling.remove(); };
+    if (asleep()) under(); else l.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1300, easing: EASE.camera }).onfinish = under;
     const cols = o.sky.match(/#[0-9A-Fa-f]{6,8}|rgba?\([^)]*\)/g) || ['#000']; SKT.style.backgroundColor = cols[0]; SKB.style.backgroundColor = cols[cols.length - 1]; }
   RAIN.style.opacity = o.rain ? 1 : 0; raining = !!o.rain;
 }
@@ -527,6 +558,7 @@ let raining = false;
     for (const d of drops) { d.y += sy * d.v * dt; d.x += sx * d.v * dt / W; if (d.y > 830) { d.y = -30; d.x = Math.random(); } const x = d.x * W; g.globalAlpha = d.a * Math.max(0, 1 - d.y / 800); g.beginPath(); g.moveTo(x, d.y); g.lineTo(x + sx * d.len, d.y + sy * d.len); g.stroke(); } })(); }
 function warm(i) { const o = slides[i]; if (!o) return; o.vids.forEach(v => { if (v.preload !== 'auto') v.preload = 'auto'; }); [...o.assets, ...o.keys.flatMap(k => BD[k] ? BD[k].assets : [])].forEach(u => { if (!warm.seen.has(u)) { warm.seen.add(u); const im = new Image(); im.src = u; } }); }
 warm.seen = new Set();
+setTimeout(async () => { const all = []; slides.forEach((o, i) => all.push(i)); for (const i of all) { warm(i); await new Promise(r => setTimeout(r, 700)); } slides.forEach((o, i) => { const im = new Image(); im.src = 'thumbs/' + String(i + 1).padStart(2, '0') + '.webp?v=' + VER; }); }, 2500);
 // the pieces a slide is made of, where they sit right now
 function piecesOf(o) {
   const out = [];
@@ -544,6 +576,7 @@ const together = list => { const n = new Map(), out = [], done = new Set(); list
 function go(n) {
   n = Math.max(0, Math.min(slides.length - 1, n));
   if (n === cur) return;
+  if (DK.hold) holdDeck(false);
   if (pending) { clearTimeout(timer); const p = pending; pending = null; p.b.el.classList.remove('on'); p.b.el.style.opacity = ''; p.undo.forEach(a => a && a.cancel()); }
   cur = n;
   const a = shown, b = slides[cur]; setSky(b);
@@ -569,7 +602,7 @@ function go(n) {
       pending = null; a.el.classList.remove('on'); b.el.style.opacity = ''; shown = b;
       try { a.vids.forEach(v => v.pause());
         held.forEach(pb => { if (Math.abs(pb.op - pb.from.op) > 0.01) pb.el.animate([{ opacity: pb.from.op }, { opacity: pb.op }], { duration: 1400, easing: GENTLE }); });
-        a.el.getAnimations({ subtree: true }).forEach(x => x.cancel());
+        a.el.getAnimations({ subtree: true }).forEach(x => x.cancel()); a.el.style.transition = a.el.style.filter = a.el.style.opacity = '';
         if (screen) b.S.heldFrom = a.S.bg;
         arrive(fresh); } catch (e) { console.error(e); }
       start();
@@ -582,8 +615,43 @@ function go(n) {
 }
 let ft = null;
 function flash2() { count.classList.add('show'); clearTimeout(ft); ft = setTimeout(() => count.classList.remove('show'), 1800); }
+// ---- hold: everything on the slide stops where it is, and goes on from there ----
+let held = null;
+function holdDeck(on) {
+  if (on === DK.hold) return; DK.hold = on;
+  if (on) { const o = shown || slides[cur], anims = document.getAnimations().filter(a => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest('.slide')); const vids = [...new Set([...(o ? o.vids : []), ...(o ? o.el.querySelectorAll('video') : []), ...ORIGIN.vids])].filter(v => !v.paused);
+    anims.forEach(a => a.pause()); vids.forEach(v => v.pause()); held = { anims, vids }; }
+  else if (held) { held.anims.forEach(a => { try { if (a.playState === 'paused') a.play(); } catch (e) {} }); held.vids.forEach(v => play(v)); held = null; }
+}
+
+// ---- the map: north's ring opens every slide of the deck in one grid. the slide behind stops, softens to blur at 30 percent,
+// and goes on from where it was if you stay ----
+const NAMES = ['title', 'douglass', 'the church', 'the stars', 'our philosophy', 'the destination', 'the four problems', 'the journey', 'the product', 'moments', 'paths', 'spaces', 'client work', 'why now', 'latent space', 'film', 'business model', 'the landscape', 'team', 'the round', 'northstar'];
+const MAP = (() => {
+  const ring = el('button', '', F), map = el('div', '', F), pad2 = n => String(n).padStart(2, '0'); ring.id = 'north'; map.id = 'map'; ring.setAttribute('aria-label', 'all slides');
+  let open = false, sel = 0;
+  const tiles = slides.map((o, i) => { const b = el('button', '', map); const p = el('span', 'pic', b), t = el('span', 'nm', b); p.style.backgroundImage = 'url(thumbs/' + pad2(i + 1) + '.webp?v=' + VER + ')'; el('i', '', t).textContent = i + 1; el('span', '', t).textContent = NAMES[i] || o.name;
+    b.addEventListener('click', e => { e.stopPropagation(); close(i); }); return b; });
+  const mark = () => tiles.forEach((b, i) => { b.classList.toggle('here', i === cur); b.classList.toggle('sel', i === sel && i !== cur); });
+  const soften = (e, on) => { if (!e) return; e.style.transition = 'filter 380ms cubic-bezier(.4,0,.6,1), opacity 380ms cubic-bezier(.4,0,.6,1)'; e.style.filter = on ? 'blur(12px)' : 'blur(0px)'; e.style.opacity = on ? 0.3 : 1; if (!on) setTimeout(() => { if (!open) e.style.transition = e.style.filter = e.style.opacity = ''; }, 420); };
+  function show() { if (open || pending) return; open = true; sel = cur; holdDeck(true); soften(shown.el, true); soften(ORIGIN.layer, true);
+    map.classList.toggle('night', !/day|cloudy/.test(slides[cur].name)); map.classList.add('on'); ring.classList.add('on'); mark(); map.getAnimations().forEach(a => a.cancel()); arriveEl(map, 0, { ms: 420, blur: 5, plain: true });
+    tiles.forEach((b, i) => arriveEl(b, 40 + (i % 7) * 24 + Math.floor(i / 7) * 40, { ms: 480, blur: 5 })); }
+  function close(to) { if (!open) return; open = false; ring.classList.remove('on');
+    const done = () => { if (!open) map.classList.remove('on'); }; const a = recedeEl(map, null, { ms: 260, blur: 0 }); if (a) a.onfinish = () => { done(); a.cancel(); }; else done();
+    if (to == null || to === cur) { soften(shown.el, false); soften(ORIGIN.layer, false); holdDeck(false); }
+    else { soften(ORIGIN.layer, false); go(to); } }
+  ring.addEventListener('click', e => { e.stopPropagation(); ring.blur(); open ? close() : show(); });
+  map.addEventListener('click', e => e.stopPropagation());
+  const key = k => { if (k === 'Escape') close(); else if (k === 'Enter' || k === ' ') close(sel); else { const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 7, ArrowUp: -7, PageDown: 1, PageUp: -1 }[k]; if (!d) return false; sel = Math.max(0, Math.min(slides.length - 1, sel + d)); mark(); } return true; };
+  return { show, close, key, get open() { return open; } };
+})();
 addEventListener('keydown', e => {
   if (e.target && e.target.tagName === 'INPUT') return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (MAP.open) { if (MAP.key(e.key)) e.preventDefault(); return; }
+  if (e.key === 'g' || e.key === 'Escape') { MAP.show(); return; }
+  if (e.key === 'p') { holdDeck(!DK.hold); return; }
   if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); go(cur + 1); }
   else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); go(cur - 1); }
   else if (e.key === 'Home') go(0);
@@ -591,11 +659,11 @@ addEventListener('keydown', e => {
   else if (e.key === 'f') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }
   else if (e.key === 'r' && window.toggleNote) window.toggleNote();
 });
-WR.addEventListener('click', e => { if (e.clientX < WR.clientWidth * 0.12) go(cur - 1); else go(cur + 1); });
+WR.addEventListener('click', e => { if (MAP.open) { MAP.close(); return; } if (e.clientX < WR.clientWidth * 0.12) go(cur - 1); else go(cur + 1); });
 addEventListener('mousemove', flash2);
 addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); if (window.visualViewport) visualViewport.addEventListener('resize', fit); fit(); setTimeout(fit, 400);
 </script>
-<script src="review.js?v=1221f"></script>
+<script>if (/[?&]review/.test(location.search)) document.write('<script src="review.js?v=1221g"><\/script>');</script>
 <script>go(Math.max(0, (parseInt(location.hash.slice(1), 10) || 1) - 1));</script>
 </body>
 </html>
