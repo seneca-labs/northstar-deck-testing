@@ -3,7 +3,7 @@
 // the toolbar, the composer and the conversation hold still. What leaves recedes all the way out first, and only then
 // does what is new arrive, from depth: opacity and blur, never a slide and never a scale.
 const EASE = { camera: 'cubic-bezier(.4,0,.1,1)', settle: 'cubic-bezier(.2,0,0,1)', soft: 'cubic-bezier(.4,0,.6,1)', water: 'cubic-bezier(.3,0,.1,1)', tactile: 'cubic-bezier(.2,0,0,1)' };
-const T = { leave: 460, enter: 720, gap: 90, step: 42, sky: 1300, turn: 448, unfold: 480, focus: 380, camera: 760 };
+const T = { leave: 300, enter: 480, gap: 30, step: 24, sky: 800, turn: 400, unfold: 380, focus: 300, camera: 760 };
 const BD = window.BD || {};
 const _tpl = document.createElement('template');
 const parseHTML = html => { _tpl.innerHTML = html; return document.importNode(_tpl.content.firstElementChild, true); };
@@ -194,7 +194,7 @@ function stage(scr, bw, bh, touch) {
   // an empty room in a colorway: the sky and nothing on it yet
   S.clear = key => { S.gen++; stopTicks(); host.textContent = ''; over.textContent = ''; S.root = null; S.key = null; S.R = null; S.queue = []; S.parked = false; if (key) skyTo(parseBoard(key).style.backgroundImage, true); return S; };
   // the screen's contents recede while the slide around them changes. the ring and the globe stay
-  S.park = () => { if (!S.root) return; S.gen++; stopTicks(); S.parked = true; hand.style.opacity = 0; const keep = new Set([S.R.ring, S.R.globe].filter(Boolean)); [...S.root.children].forEach(c => { if (!keep.has(c)) recedeEl(c, null, { ms: 520 }); }); [...over.children].forEach(c => recedeEl(c, null, { ms: 300 })); };
+  S.park = () => { if (!S.root) return; S.gen++; stopTicks(); S.parked = true; hand.style.opacity = 0; const keep = new Set([S.R.ring, S.R.globe].filter(Boolean)); [...S.root.children].forEach(c => { if (!keep.has(c)) recedeEl(c, null, { ms: 320 }); }); [...over.children].forEach(c => recedeEl(c, null, { ms: 300 })); };
   S.open = async (key, opt) => { if (!S.root || S.parked) S.set(key, true, opt); else if (S.key !== key) await S.to(key, opt); else if (opt && opt.hold && S.R.thread && !S.queue.length) S.queue = holdRows(S.R.thread, opt.hold); return S; };
 
   // ---- turning one board into another ----
@@ -314,7 +314,7 @@ function stage(scr, bw, bh, touch) {
   // the hand is north's ring: it travels to a control, rests on it, and presses
   S.move = async (w, target, quick) => {
     const p = where(target); if (!p) { console.warn('hand: nothing called ' + String(target) + ' on ' + S.key); return null; }
-    const d = Math.hypot(p[0] - S.hx, p[1] - S.hy) * S.k, ms = touch ? 0 : Math.max(520, Math.min(1250, 360 + d * 2.1));
+    const d = Math.hypot(p[0] - S.hx, p[1] - S.hy) * S.k, ms = touch ? 0 : Math.max(420, Math.min(1000, 300 + d * 1.7));
     hand.style.transition = touch ? 'opacity 260ms ease' : 'translate ' + ms + 'ms ' + EASE.water + ', opacity 320ms ease';
     hand.style.translate = p[0] + 'px ' + p[1] + 'px'; hand.style.opacity = 1; S.hx = p[0]; S.hy = p[1];
     await w(ms + (touch ? 300 : quick ? 120 : 260));
@@ -354,7 +354,7 @@ function stage(scr, bw, bh, touch) {
     focus(new Set([S.R.ring, S.R.globe, S.R.name].filter(Boolean)));
     const items = [...m.querySelectorAll('.rrow')];
     items.forEach((e, i) => e.animate([{ opacity: 0, filter: 'blur(5px)' }, { opacity: 1, filter: 'blur(0px)' }], { duration: T.unfold, delay: i * 36, easing: EASE.water, fill: 'backwards' }));
-    await w(1150);
+    await w(900);
     const on = items[pick + 1]; await S.move(w, on); on.style.backgroundColor = 'rgb(' + tool.join(',') + ')'; await w(460);
     tap(S.center(on)); await w(340);
     m.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: EASE.soft, fill: 'forwards' }).onfinish = () => m.remove();
@@ -369,6 +369,8 @@ function stage(scr, bw, bh, touch) {
     const btn = nav.children[1], tool = toolRGB(), hex = '#' + tool.map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase(), lift = tint(tool, 0.27);
     const tplRoot = parseBoard('briefC'), tpl = [...tplRoot.children].find(c => /send the brief to amy/.test(c.textContent));
     let html = tpl.outerHTML.replace(/#4B607C/g, hex).replace(/#7E8894/g, lift);
+    // over the job screens' white page the pop-up is nearly solid, so what it says never competes with the page behind it
+    if (/^j\d/.test(S.key)) html = html.replace(hex + '4D', hex + 'F5').replace(hex + 'CC', '#' + toolRGB().map(v => Math.round(v + (255 - v) * 0.1).toString(16).padStart(2, '0')).join(''));
     const pop = parseHTML(html), track = pop.firstElementChild, rowEls = [...track.children];
     if (rows) {
       const plainRow = rowEls[1], lit = rowEls[2];
@@ -385,7 +387,7 @@ function stage(scr, bw, bh, touch) {
     focus(new Set([S.R.ring, S.R.globe, S.R.name, S.R.composer, S.R.handle, ...S.R.pills].filter(Boolean)));
     pop.animate([{ clipPath: 'inset(0 0 100% 0 round 34px)' }, { clipPath: 'inset(0 0 0% 0 round 34px)' }], { duration: T.unfold, easing: EASE.water, fill: 'backwards' });
     pop.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T.focus, easing: EASE.soft, fill: 'backwards' });
-    await w(1500);
+    await w(1150);
     await S.move(w, on); on.style.backgroundColor = onBg; await w(520);
     tap(S.center(on)); await w(380);
     pop.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: EASE.soft, fill: 'forwards' }).onfinish = () => pop.remove();
