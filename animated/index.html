@@ -54,7 +54,7 @@
   #map.on { display: block; }
   #map button { all: unset; position: absolute; cursor: pointer; transition: opacity 380ms cubic-bezier(.4,0,.6,1); }
   #map .up { display: block; position: absolute; inset: 0; translate: 0 calc(var(--f, 0) * 12px); }
-  #map .pic { display: block; width: 100%; height: 100%; box-sizing: border-box; border-radius: 28px; border: 6px solid #FFFFFF38; background-size: cover; background-position: 50%; background-clip: padding-box; background-origin: padding-box; transition: border-color 380ms cubic-bezier(.4,0,.6,1); }
+  #map .pic { display: block; width: 100%; height: 100%; box-sizing: border-box; border-radius: 26px; border: 5px solid #FFFFFF38; background-size: cover; background-position: 50%; background-clip: padding-box; background-origin: padding-box; transition: border-color 380ms cubic-bezier(.4,0,.6,1); }
   #map .nm { position: absolute; left: 0; right: 0; top: calc(100% + 12px); text-align: center; font: 600 20px/24px "Inter", system-ui, sans-serif; color: #FFFFFF; white-space: nowrap; opacity: 0; transition: opacity 260ms cubic-bezier(.4,0,.6,1); }
   #map .gd { display: block; position: absolute; left: 9%; width: 82%; top: calc(100% + 52px); height: 12px; border-radius: 50%; background: #0000008C; filter: blur(8px); scale: calc(1 + var(--f, 0) * 0.08) calc(1 + var(--f, 0) * 0.18); }
   #map.day .gd { background: #3A4A6680; }
@@ -85,8 +85,8 @@
 </style>
 </head>
 <body>
-<script src="slides-data.js?v=1221k"></script>
-<script src="boards-data.js?v=1221k"></script>
+<script src="slides-data.js?v=1222b"></script>
+<script src="boards-data.js?v=1222b"></script>
 <div id="wrap"><div id="skyT"></div><div id="skyB"></div><div id="sky"></div><canvas id="rain"></canvas><div id="fit"></div></div>
 <div id="count"></div>
 <div id="rev"><button id="recb" title="record a voice note for this slide (r)"><span class="dot"></span><span id="recl">voice note</span></button><span class="where" id="revw"></span><span class="said" id="revs"></span><input id="revt" placeholder="or type a note, enter to save"><button id="revc" style="display:none">copy notes</button></div>
@@ -96,10 +96,10 @@ const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cl
 const box = (e, x, y, w, h, r) => { Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); if (r != null) e.style.borderRadius = typeof r === 'number' ? r + 'px' : r; return e; };
 const HOSTED = /github\.io$/.test(location.hostname) || /[?&]hosted/.test(location.search);
 const STILL = /[?&]still/.test(location.search);
-const VER = '1221k';
+const VER = '1222b';
 const slides = [];
 </script>
-<script src="engine.js?v=1221k"></script>
+<script src="engine.js?v=1222b"></script>
 <script>
 // ---- the slides are the final deck's own code. each helper below finds a piece of a slide by its layer name ----
 const kit = i => parseHTML(SD[i].html);
@@ -650,14 +650,14 @@ function holdDeck(on) {
 }
 
 // ---- the map: north's ring opens every slide of the deck. the slide you are on softens into its own sky, and all of them float
-// there together, loosely, on the one clock everything in the deck floats on. resting on one brings it forward and says its
+// there together in one even grid, on the one clock everything in the deck floats on. resting on one brings it forward and says its
 // name. the ones over the ground have a shadow on it, the ones up in the sky do not ----
 const NAMES = ['title', 'douglass', 'the church', 'the stars', 'our philosophy', 'the destination', 'the four problems', 'the journey', 'the product', 'moments', 'paths', 'spaces', 'client work', 'why now', 'latent space', 'film', 'business model', 'the landscape', 'team', 'the round', 'northstar'];
 const MAP = (() => {
   const ring = el('button', '', F), map = el('div', '', F), pad2 = n => String(n).padStart(2, '0'); ring.id = 'north'; map.id = 'map'; ring.setAttribute('aria-label', 'all slides');
   let open = false, sel = -1;
-  const ROWS = [5, 6, 5, 5], W = 272, H = 153, PX = 306, PY = 208, TOP = 128, spots = [];
-  ROWS.forEach((n, r) => { for (let c = 0; c < n; c++) { const x = 960 + (c - (n - 1) / 2) * PX + (r === 3 ? -70 : r === 2 ? 40 : 0) + 13 * Math.cos(c * 2.3 + r * 1.7), y = TOP + r * PY + 19 * Math.sin(c * 1.75 + r * 2.1); spots.push({ x: Math.round(x - W / 2), y: Math.round(y), r }); } });
+  // a true grid, seven across and three down, every slide the same size and the same distance from the next
+  const COLS = 7, W = 238, H = 134, PX = 260, PY = 204, spots = slides.map((o, i) => { const c = i % COLS, r = Math.floor(i / COLS); return { x: 960 + (c - (COLS - 1) / 2) * PX - W / 2, y: 540 + (r - 1) * PY - H / 2 + 6, r }; });
   const tiles = slides.map((o, i) => { const b = el('button', '', map), q = spots[i]; Object.assign(b.style, { left: q.x + 'px', top: q.y + 'px', width: W + 'px', height: H + 'px' }); b.setAttribute('aria-label', 'slide ' + (i + 1) + ', ' + (NAMES[i] || o.name));
     if (q.r > 1) el('span', 'gd', b); const u = el('span', 'up', b), p = el('span', 'pic', u), t = el('span', 'nm', u); p.style.backgroundImage = 'url(thumbs/' + pad2(i + 1) + '.webp?v=' + VER + ')'; t.textContent = NAMES[i] || o.name;
     b.addEventListener('click', e => { e.stopPropagation(); close(i); }); b.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') { sel = i; mark(); } }); b.addEventListener('pointerleave', () => { if (sel === i) { sel = -1; mark(); } }); return b; });
@@ -699,7 +699,7 @@ WR.addEventListener('click', e => { if (MAP.open) { MAP.close(); return; } if (e
 addEventListener('mousemove', flash2);
 addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); if (window.visualViewport) visualViewport.addEventListener('resize', fit); fit(); setTimeout(fit, 400);
 </script>
-<script>if (/[?&]review/.test(location.search)) document.write('<script src="review.js?v=1221k"><\/script>');</script>
+<script>if (/[?&]review/.test(location.search)) document.write('<script src="review.js?v=1222b"><\/script>');</script>
 <script>go(Math.max(0, (parseInt(location.hash.slice(1), 10) || 1) - 1));</script>
 </body>
 </html>
