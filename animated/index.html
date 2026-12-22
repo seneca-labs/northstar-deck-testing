@@ -274,7 +274,7 @@ const ORIGIN = (() => {
   const mv = el('div', 'abs', R); mv.setAttribute('layer-name', 'media \u00b7 his day'); box(mv, 138, 451, 400, 410, 30); mv.style.background = 'url(pics/day/before-first.webp) 50% / cover';
   const v = film(o, mv, 'before'); floatUp(o, [mv], bar, AMP.film);
   const words = el('div', 'abs', R); words.setAttribute('layer-name', 'text \u00b7 his line'); box(words, 98, 326, 480, 96);
-  Object.assign(words.style, { display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', textAlign: 'center', font: '600 30px/39px "Inter", system-ui, sans-serif', color: '#FFFFFFE6', textWrap: 'balance' });
+  Object.assign(words.style, { display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', textAlign: 'center', font: '600 26px/34px "Inter", system-ui, sans-serif', color: '#FFFFFFE6', textWrap: 'balance' });
   const say = (t, now) => { words.textContent = ''; const d = el('div', '', words); d.textContent = t; if (!now) arriveEl(d, 60, { ms: 480, blur: 4 }); };
   // the devices: same size, same distance apart, one shadow each. four phones stand in a row, four wide screens two by two, and the
   // two up in the sky have no shadow
