@@ -371,13 +371,13 @@ const calm = from == null || from === N.bg; if (S.ready && S.ready[key]) S.ready
     for (let i = pairs.length - 1; i >= 0; i--) if (!stays(pairs[i])) { usedA.delete(pairs[i][0]); usedB.delete(pairs[i][1]); pairs.splice(i, 1); }
     if (navHeld && B.tools && !usedB.has(B.tools) && B.tools.parentNode === N.root && (off.x || off.y)) { const b = bx(B.tools); Object.assign(B.tools.style, { left: (b.x + off.x) + 'px', top: (b.y + off.y) + 'px', right: 'auto', bottom: 'auto' }); }
     // when the color changes nothing of the old one stays on: only north's ring and the globe are the same on every sky
-    if (turning) for (let i = pairs.length - 1; i >= 0; i--) if (!/^(ring|globe)$/.test(pairs[i][2])) { usedA.delete(pairs[i][0]); usedB.delete(pairs[i][1]); pairs.splice(i, 1); }
+    if (turning || opt.whole) for (let i = pairs.length - 1; i >= 0; i--) if (!(opt.whole ? /^ring$/ : /^(ring|globe)$/).test(pairs[i][2])) { usedA.delete(pairs[i][0]); usedB.delete(pairs[i][1]); pairs.splice(i, 1); }
     const leaving = [...S.root.children].filter(x => !usedA.has(x)), fresh = [...N.root.children].filter(y => !usedB.has(y));
     // first, everything that is going leaves, completely
     const plans = [], fades = [];
     pairs.forEach(([x, y, r]) => { if (r === 'same' || r === 'thread') return; const pl = []; plan(x, y, 0, pl); if (!pl.length) return; plans.push(pl);
       pl.forEach(p => { if (p.self) fades.push(fadeOut(p.self)); else if (p.all) [...p.all.children].forEach(c => fades.push(fadeOut(c))); else if (p.one) fades.push(fadeOut(p.one)); }); });
-    [...over.children].forEach(c => recedeEl(c, () => c.remove(), { ms: T.leave }));
+    [...over.children].forEach(c => recedeEl(c, () => c.remove(), { ms: c._out || T.leave, plain: !!c._out }));
     leaving.forEach(x => recedeEl(x));
     if (leaving.length || fades.length) await sleep(T.leave + T.gap);
     if (turning) await sleep(240 + T.dawn - T.leave - T.gap);
@@ -437,9 +437,11 @@ const calm = from == null || from === N.bg; if (S.ready && S.ready[key]) S.ready
   // a press is a ripple on the thing that was pressed, and what it does begins while the ripple is still opening. on a white page
   // the ripple is dark, everywhere else it is white
   const inkOn = e => { for (let n = e; n && n !== scr.parentNode; n = n.parentNode) { const m = (getComputedStyle(n).backgroundColor.match(/[\d.]+/g) || []).map(Number); if (m.length && (m.length < 4 || m[3] > 0.5)) return m[0] * 0.3 + m[1] * 0.59 + m[2] * 0.11 > 200 ? '#1B242C' : '#FFFFFF'; } return '#FFFFFF'; };
-  const tap = (p, e) => { if (!p || asleep()) return; const ink = inkOn(e && e.nodeType ? e : S.root);
-    [0, 1].forEach(i => { const r = el('div', 'ripple', st); r.style.left = p[0] + 'px'; r.style.top = p[1] + 'px'; r.style.borderColor = ink; if (!i) r.style.backgroundColor = ink + '59';
-      r.animate(i ? [{ scale: 0.2, opacity: 0.9 }, { scale: 1.5, opacity: 0 }] : [{ scale: 0.12, opacity: 1 }, { scale: 1, opacity: 0 }], { duration: i ? 720 : 520, delay: i * 90, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'both' }).onfinish = () => r.remove(); });
+  // the cursor is a closed white circle. it comes up where it is about to press, presses, and goes. on a white page a soft edge keeps it seen
+  const dot = (p, e) => { const r = el('div', 'cur', st), go = (k, o) => r.animate(k, Object.assign({ fill: 'forwards', easing: EASE.soft }, o)); r.style.left = p[0] + 'px'; r.style.top = p[1] + 'px'; if (e && inkOn(e) !== '#FFFFFF') r.style.boxShadow = '0 1px 8px #1B242C66';
+    let at = p; const push = d => go([{ scale: 1 }, { scale: 0.74, offset: 0.45 }, { scale: 1 }], { duration: 340, delay: d || 0 }); go([{ opacity: 0 }, { opacity: 1 }], { duration: 160 }); push(130);
+    return { go: (q, ms) => { go([{ translate: (at[0] - p[0]) + 'px ' + (at[1] - p[1]) + 'px' }, { translate: (q[0] - p[0]) + 'px ' + (q[1] - p[1]) + 'px' }], { duration: ms, easing: EASE.water }); at = q; }, press: () => push(0), end: d => { go([{ opacity: 1 }, { opacity: 0 }], { duration: 280, delay: d || 0 }).onfinish = () => r.remove(); } }; };
+  const tap = (p, e) => { if (!p || asleep()) return; dot(p, e && e.nodeType ? e : S.root).end(560);
     if (e && e.nodeType && e !== S.root) e.animate([{ opacity: getComputedStyle(e).opacity }, { opacity: 0.62, offset: 0.35 }, { opacity: getComputedStyle(e).opacity }], { duration: 260, easing: 'ease-out' }); };
   S.tap = t => tap(where(t), Array.isArray(t) ? null : t && t.nodeType ? t : S.find(t));
   S.press = async (w, target, opt) => {
@@ -455,44 +457,23 @@ const calm = from == null || from === N.bg; if (S.ready && S.ready[key]) S.ready
   const focus = keep => { [...S.root.children].forEach(c => { if (!keep.has(c)) c.classList.add('dim'); }); };
   S.undim = () => { if (S.root) [...S.root.children].forEach(c => c.classList.remove('dim')); };
   const thumbs = {};
-  const thumbOf = key => { if (thumbs[key]) return thumbs[key]; const r = parseBoard(key); let best = null, area = 0;
-    r.querySelectorAll('div').forEach(d => { const m = /url\(([^)]+)\)/.exec(d.style.backgroundImage || ''); const a = (_px(d.style.width) || 0) * (_px(d.style.height) || 0); if (m && a > area && a < bw * bh * 0.7) { area = a; best = m[1].replace(/["']/g, ''); } });
-    return thumbs[key] = best ? 'background-image:url(' + best + ');background-position:50% 30%;background-size:cover' : 'background-image:' + r.style.backgroundImage; };
-  // north's ring opens its list bare over the room: where you have been today, a picture, what it was, and the space
-  S.ringTo = async (w, rows, pick, key, opt) => {
-    const r = S.R && S.R.ring; if (!r || S.rung) { S.rest(); await S.to(key, Object.assign({ space: true }, opt)); return; }
-    S.rung = true;
-    tap(S.center(r), r); await w(220);
-    const b = box(r), oc = getComputedStyle(r).outlineColor, ink = 'rgb(' + _rgb(oc).join(',') + ')', tool = toolRGB();
-    const oc0 = r.style.outlineColor; r.style.transition = 'outline-color 180ms ease'; r.style.outlineColor = ink;
-    const chev = '<svg width="18" height="18" viewBox="0 0 18 18" style="display:inline-block;flex-shrink:0;opacity:.75"><path d="M7 4l5 5-5 5" fill="none" stroke="' + ink + '" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    const row = t => '<div class="rrow" style="align-items:center;border-radius:32px;box-sizing:border-box;display:flex;flex-shrink:0;gap:12px;height:64px;padding-left:8px;padding-right:16px;transition:background-color 180ms ' + EASE.tactile + '"><div style="' + (t[2] ? thumbOf(t[2]) : 'background-color:#FFFFFF40') + ';border-radius:24px;box-sizing:border-box;flex-shrink:0;height:48px;width:48px"></div><div style="box-sizing:border-box;display:flex;flex-basis:0%;flex-direction:column;flex-grow:1;gap:2px"><div style="color:' + ink + ';font-family:Inter, system-ui;font-size:15px;font-weight:600;line-height:20px">' + t[0] + '</div><div style="color:' + ink + ';opacity:.8;font-family:Inter, system-ui;font-size:12px;font-weight:500;line-height:15px">' + t[1] + '</div></div>' + chev + '</div>';
-    const m = parseHTML('<div style="border-radius:34px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;left:' + (b.x + b.w + 20 - 420) + 'px;padding:14px;position:absolute;top:' + (b.y + b.h + 24) + 'px;width:420px"><div class="rrow" style="align-items:baseline;box-sizing:border-box;display:flex;justify-content:space-between;padding-inline:8px;padding-top:4px"><div style="color:' + ink + ';font-family:Inter, system-ui;font-size:17px;font-weight:600;line-height:22px">today</div></div><div style="border-radius:30px;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;padding:5px">' + rows.map(row).join('') + '</div></div>');
-    over.appendChild(m);
-    focus(new Set([S.R.ring, S.R.globe, S.R.name].filter(Boolean)));
-    const items = [...m.querySelectorAll('.rrow')];
-    items.forEach((e, i) => e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T.unfold, delay: i * 36, easing: EASE.water, fill: 'backwards' }));
-    await w(1050);
-    const on = items[pick + 1]; on.style.backgroundColor = 'rgb(' + tool.join(',') + ')'; tap(S.center(on)); await w(240);
-    m.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T.leave, easing: EASE.soft, fill: 'forwards' }).onfinish = () => m.remove();
-    r.style.outlineColor = oc0;
-    await S.to(key, Object.assign({ space: true }, opt));
-  };
-  // the globe opens a drawer down the left side, with the moments he has been in. it is there, and then it isn't: nothing slides.
-  // rows are [board, what it is, the space it's in]
-  S.drawer = async (w, who, rows, from, pick, key, opt) => {
-    const g = S.R && S.R.globe; if (!g || asleep()) { await S.to(key, Object.assign({ space: true }, opt)); return; }
-    tap(S.center(g), g); await w(240);
-    const b = box(g), tool = toolRGB().join(','), F = 'font-family:Inter, system-ui, sans-serif;', T2 = (t, z, wt, o) => '<div style="' + F + 'color:#fff;font-size:' + z + 'px;font-weight:' + wt + ';line-height:' + Math.round(z * 1.35) + 'px;opacity:' + (o || 1) + ';white-space:nowrap">' + t + '</div>';
-    const ic = { models: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/>', memory: '<path d="M12 19.500 5 12.600a4.300 4.300 0 0 1 6.100-6.100l.9.9.9-.9a4.300 4.300 0 0 1 6.100 6.100z"/>', settings: '<path d="M4 6.500h16M4 12h16M4 17.500h16"/>' };
-    const row = (x, i) => '<div class="drow" style="align-items:center;border-radius:24px;box-sizing:border-box;display:flex;gap:16px;height:78px;padding:0 14px;background-color:#FFFFFF00;transition:background-color 320ms ' + EASE.soft + '"><div style="' + (x[3] || thumbOf(x[0])) + ';border-radius:15px;flex-shrink:0;height:54px;width:54px"></div><div>' + T2(x[1], 17, 600) + T2(x[2], 14, 500, 0.74) + '</div></div>';
-    const d = parseHTML('<div style="background-color:rgba(' + tool + ',.95);border-radius:0 40px 40px 0;box-sizing:border-box;height:' + S.bh + 'px;left:0;position:absolute;top:0;width:500px"><div style="left:' + (b.x + 42) + 'px;position:absolute;top:' + (b.y + b.h / 2 - 12) + 'px">' + T2(who, 18, 600) + '</div><div style="left:64px;position:absolute;right:26px;top:166px">' + rows.map(row).join('') + '</div><div style="bottom:46px;left:78px;position:absolute;right:40px;display:flex;flex-direction:column;gap:22px">' + Object.keys(ic).map(k => '<div style="align-items:center;display:flex;gap:16px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:.86">' + ic[k] + '</svg>' + T2(k, 16, 600, 0.86) + '</div>').join('') + '</div></div>');
-    const g2 = g.cloneNode(true); Object.assign(g2.style, { left: b.x + 'px', top: b.y + 'px', opacity: 1, visibility: '' }); d.appendChild(g2); over.appendChild(d);
-    focus(new Set([S.R.ring].filter(Boolean))); const R = [...d.querySelectorAll('.drow')], lit = e => R.forEach(x => { x.style.backgroundColor = x === e ? '#FFFFFF2B' : '#FFFFFF00'; });
-    arriveEl(d, 0, { ms: 520, ease: EASE.soft, plain: true }); R.forEach((e, i) => arriveEl(e, 160 + i * 55, { ms: 620, ease: EASE.soft, plain: true })); if (from >= 0) lit(R[from]);
-    await w(1300); lit(R[pick]); await w(520); tap(S.center(R[pick])); await w(320);
-    d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T.leave, easing: EASE.soft, fill: 'forwards' }).onfinish = () => d.remove();
-    await S.to(key, Object.assign({ space: true }, opt));
+  // the globe opens its drawer: the exact markup in drawers/index.html, with this slide's moments as its recent rows, in the order
+  // the slide visits them. it is there and then it isn't, and only one is ever open. pick is a row of recent, or -1 for home
+  S.drawer = async (w, rows, pick, key, opt) => {
+    const g = S.R && S.R.globe; if (!g || S.drawn || asleep()) { await S.to(key, Object.assign({ space: true }, opt)); return; }
+    S.drawn = true; const at = S.center(g), cur = dot(at); await w(300);
+    const D = window.DRAWER, sky = ((S.bg || '').match(/linear-gradient\(.*\)/) || [''])[0].match(/rgba?\([^)]*\)|#[0-9a-f]{6}/gi) || [], hex = c => c[0] === '#' ? [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16)) : _rgb(c);
+    const both = document.createElement('div'); both.innerHTML = D.html.replace('{recent}', () => rows.map(r => D.row.replace('{pic}', r[2]).replace('{what}', r[0]).replace('{where}', r[1])).join(''));
+    const d = both.children[0], big = both.children[1]; d.classList.add('gdr');
+    if (sky.length > 1) { const top = hex(sky[0]), tool = toolRGB(), land = hex(sky[sky.length - 1]); let ground = land.slice(), k = 0;
+      // on the pale skies the ground is nearly white, and so is everything written on it, so it deepens toward the tool color until the last rows read
+      const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }; while (1.05 / (lum(ground.map((v, i) => v * 0.7 + land[i] * 0.3)) + 0.05) < 3.3) ground = k++ < 20 ? land.map((v, i) => v + (tool[i] - v) * k / 20) : ground.map(v => v * 0.98); ground = ground.map(Math.round);
+      if (top.join() !== '30,31,46') d.style.background = 'linear-gradient(in oklab, rgba(' + top + ',.84), rgba(' + tool + ',.76) 55%, rgba(' + ground + ',.7))'; }
+    const hl = d.querySelector('.hl'), y = pick < 0 ? 0 : 106 + pick * 62; hl.style.opacity = 0; hl.style.transform = 'translate(0px, ' + y + 'px)';
+    over.appendChild(d); over.appendChild(big);
+    focus(new Set([S.R.ring, g].filter(Boolean))); g.classList.add('dim', 'gone'); [d, big].forEach(e => { e._out = 360; arriveEl(e, 0, { ms: 420, ease: EASE.soft, plain: true }); });
+    await w(120); const to = [233, 204 + y + 34]; cur.go(to, 1300); await w(2100); cur.press(); hl.style.transition = 'opacity 200ms ' + EASE.soft; hl.style.opacity = 1; await w(460); cur.end();
+    S.drawn = false; await S.to(key, Object.assign({ space: true, whole: true }, opt));
   };
   // keep going: the forward chevron is pressed and its pop-up unfolds from it, the one drawn on the what's next board,
   // in this screen's own tool colour. the picked row is what the screen turns into
@@ -554,7 +535,7 @@ const PACE = 1.25;
 function runner(o, fn) {
   let tok = 0;
   o.enter.push(() => {
-    const t = ++tok; if (o.S) o.S.rung = false;
+    const t = ++tok; if (o.S) o.S.drawn = false;
     const w = ms => new Promise((res, rej) => after(ms >= 200 ? ms * PACE : ms, () => t === tok ? res() : rej('left')));
     // if a step of a script fails, the script starts its loop over, so a screen never freezes mid-flow
     (async () => { while (t === tok) { try { await fn(w); } catch (e) { if (e === 'left') return; console.error(e); await sleep(1200); } } })();

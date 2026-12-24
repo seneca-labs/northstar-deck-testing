@@ -43,7 +43,11 @@
   .stage .meas { visibility: hidden; }
   /* what opens over a screen is above every piece of it, and a ripple is above that */
   .stage .over { z-index: 60; pointer-events: none; }
-  .stage > .ripple { z-index: 70 !important; }
+  .stage > .ripple, .stage > .cur { z-index: 70 !important; }
+  .cur { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: #fff; opacity: 0; pointer-events: none; }
+  .gdr { font-family: Inter, system-ui, sans-serif; font-weight: 500; color: #fff; -webkit-font-smoothing: antialiased; position: absolute; }
+  .gdr, .gdr * { box-sizing: border-box; }
+  .gdr .row { display: flex; align-items: center; gap: 14px; flex: none; } .gdr .gr { flex: 1; min-width: 0; } .gdr .disc { width: 44px; height: 44px; border-radius: 22px; background: #ffffff1f; display: flex; align-items: center; justify-content: center; flex: none; }
   .stage .host > div > * { transition: filter 380ms cubic-bezier(.4,0,.6,1), opacity 380ms cubic-bezier(.4,0,.6,1); }
   .stage .mv.slow, .stage .host > div > .mv.slow { transition-duration: 1700ms, 1700ms, 1700ms, 1700ms, 1100ms, 1100ms; transition-timing-function: cubic-bezier(.45,0,.55,1); }
   .stage .host > div > .mv, .stage .mv { transition: background-color 680ms cubic-bezier(.4,0,.1,1), color 680ms cubic-bezier(.4,0,.1,1), border-color 680ms cubic-bezier(.4,0,.1,1), outline-color 680ms cubic-bezier(.4,0,.1,1), box-shadow 680ms cubic-bezier(.4,0,.1,1), opacity 680ms cubic-bezier(.4,0,.1,1); }
@@ -96,9 +100,9 @@
 </style>
 </head>
 <body>
-<script src="slides-data.js?v=1224h"></script>
-<script src="boards-data.js?v=1224h"></script>
-<script src="body-data.js?v=1224h"></script>
+<script src="slides-data.js?v=1224i"></script>
+<script src="boards-data.js?v=1224i"></script>
+<script src="body-data.js?v=1224i"></script>
 <div id="wrap"><div id="skyT"></div><div id="skyB"></div><div id="sky"></div><canvas id="rain"></canvas><div id="fit"></div></div>
 <div id="count"></div>
 <div id="rev"><button id="recb" title="record a voice note for this slide (r)"><span class="dot"></span><span id="recl">voice note</span></button><span class="where" id="revw"></span><span class="said" id="revs"></span><input id="revt" placeholder="or type a note, enter to save"><button id="revc" style="display:none">copy notes</button></div>
@@ -108,10 +112,11 @@ const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cl
 const box = (e, x, y, w, h, r) => { Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); if (r != null) e.style.borderRadius = typeof r === 'number' ? r + 'px' : r; return e; };
 const HOSTED = /github\.io$/.test(location.hostname) || /[?&]hosted/.test(location.search);
 const STILL = /[?&]still/.test(location.search);
-const VER = '1224h';
+const VER = '1224i';
 const slides = [];
 </script>
-<script src="engine.js?v=1224h"></script>
+<script src="drawers/left.js?v=1224i"></script>
+<script src="engine.js?v=1224i"></script>
 <script>
 // ---- the slides are the final deck's own code. each helper below finds a piece of a slide by its layer name ----
 const kit = i => parseHTML(SD[i].html);
@@ -535,13 +540,13 @@ function productSlide(i) {
   o.lap = o.cam = lap; o.S = live(m, 1920, 1080);
   return o;
 }
-// what north's ring lists for each space: what was going on there, then the space and when
+// what the globe's drawer lists for each space: what was going on there, then the space and when
 const RING = { home: ['home', '7 things today'], music: ['the golden hour beat', 'music, now'], clothes: ['what to wear saturday', 'imani\u2019s wedding, today'], bird: ['who is outside the window', 'birds, this morning'], polaris: ['annotate the home page', 'polaris, now'], piano: ['gymnopédie no. 1, bars 5 to 8', 'piano, after'], bookcase: ['pin the loose shelf', 'bookcase, by noon'], reunion: ['the reunion shirt', 'hayes reunion, tonight'],
   usm: ['the haller, assembled', 'usm, now'], jordan: ['the pitch film', 'air jordan, after'], feed: ['the feed', 'gilead, tonight'] };
-const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.key); return S.ringTo(w, rest.map(k => [RING[k][0], RING[k][1], k]), rest.indexOf(to), to, opt); };
+const trail = (S, w, keys, to, opt) => S.drawer(w, keys.map(k => [RING[k][0], RING[k][1], 'drawers/r-' + k + '.jpg']), keys.indexOf(to), to, opt);
 
 // home is empty until he swipes up, and then what he has been doing comes up into it, row by row
-async function swipeUp(L, w, key) { const up = el('div', 'ripple', L.el); Object.assign(up.style, { left: '960px', top: '820px', borderColor: '#fff', backgroundColor: '#FFFFFF59' }); up.animate([{ translate: '0 0', opacity: 0, scale: 0.6 }, { translate: '0 -40px', opacity: 1, scale: 0.8, offset: 0.2 }, { translate: '0 -360px', opacity: 0, scale: 0.7 }], { duration: 1000, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'both' }).onfinish = () => up.remove(); await w(260);
+async function swipeUp(L, w, key) { const up = el('div', 'cur', L.el); Object.assign(up.style, { left: '960px', top: '820px' }); up.animate([{ translate: '0 0', opacity: 0 }, { translate: '0 -40px', opacity: 1, offset: 0.2 }, { translate: '0 -300px', opacity: 1, offset: 0.7 }, { translate: '0 -360px', opacity: 0 }], { duration: 1000, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'both' }).onfinish = () => up.remove(); await w(260);
   await L.to(key, { space: true, quick: true }); const W = [...L.root.children].filter(c => _px(c.style.top) > 100 && L.box(c).h > 200); if (asleep()) return; W.forEach(c => { c.getAnimations().forEach(a => { if (!a.animationName) a.cancel(); }); const row = Math.round((L.box(c).y - 175) / 290); c.animate([{ translate: '0 ' + (110 + row * 26) + 'px', opacity: 0 }, { translate: '0 0', opacity: +getComputedStyle(c).opacity }], { duration: 1300, delay: row * 130, easing: 'cubic-bezier(.22,.7,.2,1)', fill: 'backwards' }); }); }
 
 // 9 slide 5: the way in. what you use, what north reads, what you spend time on, then home, and three moments opened from the drawer.
@@ -569,10 +574,10 @@ async function swipeUp(L, w, key) { const up = el('div', 'ripple', L.el); Object
     if (head) { head.style.left = '478px'; loop(S, head, [{ transform: 'translateX(0px)' }, { transform: 'translateX(299px)' }], len); } if (dot) { dot.style.left = '473px'; loop(S, dot, [{ transform: 'translateX(0px)' }, { transform: 'translateX(299px)' }], len); }
     if (roll) { roll.style.opacity = 1; loop(S, roll, [{ left: '66.6%' }, { left: '99.4%', offset: 0.25 }, { left: '0%', offset: 0.2501 }, { left: '99.4%' }], len); }
     all('meter').filter(m => _px(m.style.width) === 4).forEach((m, i) => { m.style.transformOrigin = '50% 100%'; const q = [[1, .3, .72, .26, .94, .34, .6, .24], [.8, .5, .92, .42, .7, .46, 1, .5], [.6, .9, .52, .82, .66, 1, .56, .74], [.74, .6, 1, .56, .84, .5, .9, .62]][i % 4]; loop(S, m, [...q, q[0]].map(v => ({ transform: 'scaleY(' + v + ')', easing: 'ease-out' })), BAR * 2, { delay: -i * 70 }); }); };
-  // the suits before he picks one: no yellow, no button, and the first three arrive once he asks
+  // the suits where he left them, before he picks one: no yellow and no button
   const RACK = ['issey miyake', 'kwasi paul', 'banana republic'].map(n => 'the clothes, ' + n);
   const rack = () => { const T = RACK.map(n => named(S.root, n)), tag = RACK.map(n => named(S.root, n.replace('the clothes', 'tag'))), sh = [0, 1, 2].map(i => named(S.root, 'floor shadow, a suit', i)), k = tag[1], pill = named(S.root, 'try it on me'), price = S.find('$720'); return { T, tag, sh, k, pill, price }; };
-  const unpicked = () => { const r = rack(); r.T.concat(r.tag, r.sh, r.pill).forEach(e => { if (e) { e.getAnimations().forEach(a => { if (!a.animationName) a.cancel(); }); e.style.visibility = 'hidden'; } }); if (r.k) { r.k.style.outlineColor = '#FFEF9E00'; r.k.style.transition = 'outline-color 380ms ' + EASE.soft; } if (r.price) { r._c = r.price.style.color; r.price.style.color = '#FFFFFF'; r.price.style.transition = 'color 380ms ' + EASE.soft; } return r; };
+  const unpicked = () => { const r = rack(); [r.pill].forEach(e => { if (e) { e.getAnimations().forEach(a => { if (!a.animationName) a.cancel(); }); e.style.visibility = 'hidden'; } }); if (r.k) { r.k.style.outlineColor = '#FFEF9E00'; r.k.style.transition = 'outline-color 380ms ' + EASE.soft; } if (r.price) { r._c = r.price.style.color; r.price.style.color = '#FFFFFF'; r.price.style.transition = 'color 380ms ' + EASE.soft; } return r; };
   const bring = (e, d, ms) => { if (!e) return; e.style.visibility = ''; arriveEl(e, d, { ms: ms || 760, blur: 10 }); };
   // the window, live: the picture moves the way a phone held up to a window does, and his song draws itself as it is heard
   const listen = () => { const win = named(S.root, 'out the window, live'), old = named(S.root, 'his song'); if (!win) return; const im = win.style.backgroundImage, pos = win.style.backgroundPosition, sz = win.style.backgroundSize; win.style.overflow = 'hidden'; win.style.isolation = 'isolate';
@@ -594,26 +599,22 @@ async function swipeUp(L, w, key) { const up = el('div', 'ripple', L.el); Object
       g.restore(); g.fillStyle = '#FFFFFF'; g.fillRect(X, TOP - 6, 2, BASE - TOP + 12); }; drawIt(); S.every(drawIt, 33); if (!asleep()) arriveEl(box2, 200, { ms: 800, ease: EASE.soft }); };
   runner(o, async w => {
     let r = null; S.ready = { music: cue, clothes: () => { r = unpicked(); } };
-    const PIC = n => 'background:url(pics/market/' + n + '.webp) 62% 45% / 210% auto no-repeat', DAY = [['music', 'the golden hour beat', 'music', PIC(3)], ['clothes', 'what to wear saturday', 'imani\u2019s wedding', PIC(6)], ['bird', 'the cardinal outside', 'birds'], ['piano', 'gymnop\u00e9die no. 1', 'piano', PIC(5)], ['d1', 'dinner from your fridge', 'kitchen'], ['m3', 'how the books fall', 'movie night', PIC(1)]];
     await S.open('home0'); await w(1300); await swipeUp(S, w, 'homeM'); await w(1900);
     { const c = named(S.root, 'work'); await S.press(w, [S.box(c).x + 150, S.box(c).y + 130]); if (!asleep()) c.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.12)' }], { duration: 300, fill: 'forwards' }); } await w(350);
     await S.to('music', Object.assign({ space: true }, BEAT)); S.queue = S.queue.slice(0, 2); await w(700);
     await S.say(w, 'keys come in later'); await w(300); await S.say(w, null, ['listening to the melody', 'placing the keys']); keysIn(); await w(1500);
     // it goes straight on from there, playing
     playBeat(); await w(2800);
-    await S.drawer(w, 'calvary', DAY, 0, 1, 'clothes', { hold: [/^what should i wear then$/, /^something you can dance in/, /^which one can i actually afford$/, /^kwasi paul\. it.s on sale/] }); await w(900);
-    await S.say(w, 'what should i wear then'); await w(300); { const find = S.making(r.T, ['checking the weather for saturday', 'reading imani\u2019s page', 'finding suits like the ones you saved'], { bare: true, ms: 3900, step: 0, up: 1200, after: 100 }), told = S.say(w, null, ['checking the weather', 'reading imani\u2019s page', 'finding suits']); await find(w); r.tag.forEach((e, i) => { bring(e, 300, 900); bring(r.sh[i], 0, 1200); }); await told; } await w(2800);
-    await S.say(w, 'which one can i actually afford'); await w(300); await S.say(w, null, ['adding up the trip', 'checking your budget']); if (r.k) r.k.style.outlineColor = '#FFEF9E'; if (r.price) r.price.style.color = r._c; [0, 2].forEach(i => [r.T[i], r.tag[i], r.sh[i]].forEach(e => { if (e) { e.style.transition = 'opacity 900ms ' + EASE.soft; e.style.opacity = 0.42; } })); await w(1300); bring(r.pill, 0, 700); await w(1700);
+    await trail(S, w, K, 'clothes', { hold: [/^which one can i actually afford$/, /^kwasi paul\. it.s on sale/] }); await w(900);
+    await S.say(w, 'which one can i actually afford'); await w(300); await S.say(w, null, ['adding up the trip', 'checking your budget']); if (r.k) r.k.style.outlineColor = '#FFEF9E'; if (r.price) r.price.style.color = r._c; [0, 2].forEach(i => [r.T[i], r.tag[i], r.sh[i]].forEach(e => { if (e) { e.style.transition = 'opacity 900ms ' + EASE.soft; e.style.opacity = 0.42; } })); await w(900); bring(r.pill, 0, 700); await w(1100);
     // only now does he see it on himself: north fits it to his photo, and the picture comes up where the suits hung
     await S.press(w, 'try it on me'); S.veil = () => [S.root.querySelector('[layer-name="you in kwasi paul"]'), named(S.root, 'looking at the jacket')]; await S.to('fit', { hold: [/^what size am i in that$/, /^a 40 jacket and a 32 waist/] });
     const you = [...S.root.querySelectorAll('[layer-name="you in kwasi paul"]')][0], look = named(S.root, 'looking at the jacket'); if (look) look.style.visibility = 'hidden'; if (you) await S.making(you, ['fitting it to your photo', 'matching the light'], { bare: true, ms: 3400, up: 1300 })(w);
-    await w(2000); await S.say(w, 'what size am i in that'); await w(300); if (look) { look.style.visibility = ''; if (!asleep()) look.animate([{ opacity: 0, clipPath: 'inset(-8px 100% 100% -8px)' }, { opacity: 1, clipPath: 'inset(-8px -8px -8px -8px)' }], { duration: 1000, easing: EASE.water, fill: 'backwards' }); } await S.say(w, null, ['measuring the jacket']); await w(2200);
-    await S.press(w, 'add to cart'); const b = S.find('add to cart'); if (b) { retext(b, 'in your cart'); lift(b.parentNode); } { const left = S.find('$63 left'); if (left) flash(rowOf(S, left)); } await w(2600);
-    await S.drawer(w, 'calvary', DAY, 1, 2, 'bird', { hold: [/^what.s he saying$/, /^that this block is taken/, /^does he have a girl$/, /^save him for me$/, /^saved, with his song/] });
+    await w(2600);
+    await trail(S, w, K, 'bird', { hold: [/^what.s he saying$/, /^that this block is taken/, /^does he have a girl$/, /^save him for me$/, /^saved, with his song/] });
     S.tick('0:42', 1); listen(); await w(4200);
-    await S.say(w, 'what\u2019s he saying'); await w(300); await S.say(w, null, ['listening', 'matching his song']); await w(6400);
-    S.queue = S.queue.slice(-2); await S.say(w, 'save him for me'); await w(300); await S.say(w, null, ['saving his song']); flash(named(S.root, 'cardinal')); await w(3000);
-    await S.drawer(w, 'calvary', [['home0', 'home', 'everything you\u2019re doing', 'background-image:' + parseBoard('home0').style.backgroundImage.replace(/^url\([^)]*\),\s*/, '')], ...DAY.slice(0, 5)], 3, 0, 'home0'); await w(300);
+    await S.say(w, 'what\u2019s he saying'); await w(300); await S.say(w, null, ['listening', 'matching his song']); await w(4600);
+    await trail(S, w, K, 'home0'); await w(300);
   });
 }
 
@@ -1087,7 +1088,7 @@ WR.addEventListener('click', e => { if (MAP.open) { MAP.close(); return; } nav(e
 addEventListener('mousemove', flash2);
 addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); if (window.visualViewport) visualViewport.addEventListener('resize', fit); fit(); setTimeout(fit, 400);
 </script>
-<script>if (/[?&]review/.test(location.search)) document.write('<script src="review.js?v=1224h"><\/script>');</script>
+<script>if (/[?&]review/.test(location.search)) document.write('<script src="review.js?v=1224i"><\/script>');</script>
 <script>go(Math.max(0, (parseInt(location.hash.slice(1), 10) || 1) - 1));</script>
 </body>
 </html>
