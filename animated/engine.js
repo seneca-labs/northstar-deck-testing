@@ -28,6 +28,10 @@ const repeat = (ms, fn) => { const j = { at: DK.t + ms, fn, every: ms }; DK.jobs
 // nobody is drawing the page: things then change without their motion, so what is on screen is always a finished slide
 const asleep = () => document.hidden || (DK.n > 5 && performance.now() - DK.last > 700);
 const sleep = ms => new Promise(r => after(ms, r));
+// a phone draws less at once: nothing inside a screen is blurred while it moves, so every move keeps its frames
+const LITE = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560 || /[?&]lite/.test(location.search);
+if (LITE) document.documentElement.classList.add('lite');
+const inStage = e => LITE && !!(e.closest && e.closest('.stage'));
 const PLACEHOLDER = /^(what's on your mind|something else|find a space, or ask north)$/;
 
 // arriving from depth, and receding into it
@@ -36,14 +40,14 @@ function arriveEl(y, delay, o) {
   o = o || {};
   const cs = getComputedStyle(y), base = cs.filter === 'none' ? '' : cs.filter + ' ', b = (o.blur != null ? o.blur : 6) * _unit(y);
   const from = { opacity: 0 }, to = { opacity: cs.opacity };
-  if (!o.plain) { from.filter = base + 'blur(' + b + 'px)'; to.filter = base + 'blur(0px)'; }
+  if (!o.plain && !inStage(y)) { from.filter = base + 'blur(' + b + 'px)'; to.filter = base + 'blur(0px)'; }
   return y.animate([from, to], { duration: o.ms || T.enter, delay: delay || 0, easing: o.ease || EASE.settle, fill: 'backwards' });
 }
 function recedeEl(x, then, o) {
   if (!x || x.nodeType !== 1 || asleep()) { if (then) then(); return null; }
   o = o || {};
   const cs = getComputedStyle(x), base = cs.filter === 'none' ? '' : cs.filter + ' ';
-  const a = x.animate([{ opacity: cs.opacity, filter: base + 'blur(0px)' }, { opacity: 0, filter: base + 'blur(' + (o.blur != null ? o.blur : 6) * _unit(x) + 'px)' }], { duration: o.ms || T.leave, easing: o.ease || EASE.soft, fill: 'forwards' });
+  const lite = o.plain || inStage(x), a = x.animate(lite ? [{ opacity: cs.opacity }, { opacity: 0 }] : [{ opacity: cs.opacity, filter: base + 'blur(0px)' }, { opacity: 0, filter: base + 'blur(' + (o.blur != null ? o.blur : 6) * _unit(x) + 'px)' }], { duration: o.ms || T.leave, easing: o.ease || EASE.soft, fill: 'forwards' });
   if (then) a.onfinish = then;
   return a;
 }
@@ -82,7 +86,8 @@ function stage(scr, bw, bh, touch) {
       c.remove();
     }
   }
-  function markRows(list) { for (const r of list.children) { r._label = !r.style.backgroundColor && box(r).h <= 32; for (const p of r.children) p._label = !p.style.backgroundColor && box(p).h <= 32; } }
+  const small = e => { let n = e; while (n.firstElementChild && !(n.childNodes[0].nodeType === 3 && n.childNodes[0].nodeValue.trim())) n = n.firstElementChild; return parseFloat(getComputedStyle(n).fontSize) < 15.5; };
+  function markRows(list) { for (const r of list.children) { r._label = !r.style.backgroundColor && box(r).h <= 32 && small(r); for (const p of r.children) p._label = !p.style.backgroundColor && box(p).h <= 32 && small(p); } }
   function roles(root) {
     const R = { pills: [] };
     for (const c of root.children) {
@@ -127,6 +132,7 @@ function stage(scr, bw, bh, touch) {
       const b = box(c); if (b.w * b.h > bw * bh * 0.8) continue;
       c.classList.add(/blur\(/.test(c.style.filter) && !c.children.length && b.h <= 44 ? 'bs' : 'bf');
     }
+    inStep();
   }
 
   // ---- the conversation ----
@@ -185,7 +191,7 @@ function stage(scr, bw, bh, touch) {
     opt = opt || {}; S.gen++; stopTicks(); S.parked = false; host.textContent = ''; over.textContent = '';
     const N = prepare(key), from = S.heldFrom; S.heldFrom = null;
     if (from != null && from !== N.bg) { skyTo(from, true); skyTo(N.bg); } else skyTo(N.bg, true);
-    host.appendChild(N.root); S.root = N.root; S.key = key; S.R = N.R; S.queue = [];
+    host.appendChild(N.root); S.root = N.root; S.key = key; S.R = N.R; S.queue = []; if (S.onkey) S.onkey(key);
     if (opt.hold && S.R.thread) S.queue = holdRows(S.R.thread, opt.hold);
     float();
     if (arriving) { const still = from != null ? new Set([S.R.ring, S.R.globe]) : new Set(); let i = 0; [...S.root.children].forEach(c => { if (!still.has(c)) arriveEl(c, 80 + Math.min(i++, 10) * T.step); }); }
@@ -220,7 +226,7 @@ function stage(scr, bw, bh, touch) {
     opt = opt || {};
     if (!S.root || S.parked) { S.set(key, true, opt); return S; }
     if (key === S.key) return S;
-    const gen = ++S.gen; stopTicks();
+    const gen = ++S.gen; stopTicks(); if (S.onkey) S.onkey(key);
     const N = prepare(key), A = S.R, B = N.R, same = !opt.space;
     skyTo(N.bg);
     const pairs = [], top = (e, r) => e && e.parentNode === r;
@@ -410,6 +416,11 @@ function stage(scr, bw, bh, touch) {
   S.every = (fn, ms) => { S.ticks.push(repeat(ms, fn)); };
   return S;
 }
+
+// everything that floats does it on the browser's own animation, off the page's thread, and in step: one start for all of them
+const FLOATS = /^(drift|ground|drift-in|ground-in)$/;
+let floatAt = 0;
+const inStep = all => { for (const a of document.getAnimations()) if (FLOATS.test(a.animationName || '') && (all || a.playState === 'running') && a.startTime !== floatAt) try { a.startTime = floatAt; } catch (e) {} };
 
 // a script that plays while its slide is up and stops cleanly when the slide leaves
 function runner(o, fn) {
