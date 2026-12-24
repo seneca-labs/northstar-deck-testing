@@ -101,7 +101,7 @@
 </head>
 <body>
 <script src="slides-data.js?v=1224i"></script>
-<script src="boards-data.js?v=1224i"></script>
+<script src="boards-data.js?v=1224l"></script>
 <script src="body-data.js?v=1224i"></script>
 <div id="wrap"><div id="skyT"></div><div id="skyB"></div><div id="sky"></div><canvas id="rain"></canvas><div id="fit"></div></div>
 <div id="count"></div>
@@ -112,7 +112,7 @@ const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cl
 const box = (e, x, y, w, h, r) => { Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); if (r != null) e.style.borderRadius = typeof r === 'number' ? r + 'px' : r; return e; };
 const HOSTED = /github\.io$/.test(location.hostname) || /[?&]hosted/.test(location.search);
 const STILL = /[?&]still/.test(location.search);
-const VER = '1224k';
+const VER = '1224l';
 const slides = [];
 </script>
 <script src="drawers/left.js?v=1224i"></script>
@@ -558,14 +558,14 @@ async function swipeUp(L, w, key) { const up = el('div', 'cur', L.el); Object.as
   shift(lap, HOME.x - _px(m.style.left), HOME.y - _px(m.style.top)); o.lap = o.cam = lap; o.sky = DUSK;
   [...R.children].forEach(c => { const t = c.textContent.trim(); if (t === 'product') Object.assign(c.style, { left: '774px', top: '67px', width: '915px' }); else if (/^instead of trapping/.test(t)) c.style.color = '#FFFFFF'; });
   film(o, screenOf(m), 'wayin');
-  const WORDS = { in: 'BGE-M3 embeddings sort what he brings in + Claude Sonnet 5.5 learns what he cares about', home: 'BGE-M3 embeddings find the right memory + Claude Sonnet 5.5 picks up where you left off', chord: 'Basic Pitch hears the chord + Claude Sonnet 5.5 explains it', bookcase: 'Gemini 4 Neon reads the manual + Claude Sonnet 5.5 builds each step in Blender', polaris: 'Claude Sonnet 5.5 writes the site + Gemini 4 Neon checks how it looks' }, WHEN = [[0, 'in'], [24.9, 'home'], [28.7, 'chord'], [34.3, 'bookcase'], [40.4, 'polaris'], [45.8, 'home']];
+  const WORDS = { in: 'Google embeddings + Gemini 4 Neon organize his activity', home: 'Google embeddings + Gemini 4 Neon organize his activity', chord: 'Basic Pitch hears the chord + Claude Sonnet 5.5 explains it', bookcase: 'Gemini 4 Neon reads the manual + Claude Sonnet 5.5 builds each step in Blender', polaris: 'Claude Sonnet 5.5 writes the site + Gemini 4 Neon checks how it looks' }, WHEN = [[0, 'in'], [24.9, 'home'], [28.7, 'chord'], [34.3, 'bookcase'], [40.4, 'polaris'], [45.8, 'home']];
   const S = o.S = {}, c = caption(o, WORDS); c.style.color = '#FFFFFFD9'; o.S = null;
   runner(o, async w => { const t = FILMS.time('wayin'); let k = 'in'; for (const [at, n] of WHEN) if (t >= at) k = n; S.onkey(k); await w(150); });
 }
 
 // 10 slide 5.1: moments. the beat, what to wear, and the bird at the window
 { const o = productSlide(9); const S = o.S, K = ['music', 'clothes', 'bird']; o.keys = ['home0', 'homeM', 'music', 'clothes', 'fit', 'bird'];
-  caption(o, { home0: 'BGE-M3 embeddings remember every moment + Claude Sonnet 5.5 names it', homeM: 'BGE-M3 embeddings remember every moment + Claude Sonnet 5.5 names it', music: 'BS-RoFormer splits the recording + Gemini Embedding 2 finds the drums + Claude Sonnet 5.5 arranges it', clothes: 'Gemini Embedding 2 finds suits like the ones he saved + Claude Sonnet 5.5 checks his budget', fit: 'GPT Image 2.5 puts the suit on his photo + Claude Sonnet 5.5 works out his size', bird: 'GPT-Live-1.2 watches & talks + Perch 2.0 names the bird from its song' });
+  caption(o, { home0: 'Google embeddings + Gemini 4 Neon organize his activity', homeM: 'Google embeddings + Gemini 4 Neon organize his activity', music: 'BS-RoFormer splits the recording + Gemini Embedding 2 finds the drums + Claude Sonnet 5.5 arranges it', clothes: 'Gemini Embedding 2 finds suits like the ones he saved + Claude Sonnet 5.5 checks his budget', fit: 'GPT Image 2.5 puts the suit on his photo + Claude Sonnet 5.5 works out his size', bird: 'GPT-Live-1.2 watches & talks + Perch 2.0 names the bird from its song' });
   const BEAT = { hold: [/^keys come in later$/, /^keys come in at bar 17/, /^play it from bar 17$/, /^playing from 17/] };
   const all = n => [...S.root.querySelectorAll('[layer-name="' + n + '"]')];
   // the beat before it plays: no keys yet, and the playhead waits at the first bar
@@ -703,7 +703,7 @@ async function swipeUp(L, w, key) { const up = el('div', 'cur', L.el); Object.as
   o.S = L; o.cam = lap; o.keys = ['home0', 'home', 'j1', 'j3', 'j2']; o.assets = [...BD.desk.assets]; o.films = ['movie_loop'];
   [...R.children].forEach(c => { if (/^22px/.test(c.style.fontSize)) c.classList.add('cap'); });
   // under his northstar, what is at work on each screen
-  const CAP = { home0: 'BGE-M3 embeddings find the path he was on', home: 'BGE-M3 embeddings find the path he was on', j1: 'a cloud browser finds the job + Claude Sonnet 5.5 scores the fit', j3: 'Claude Sonnet 5.5 edits his resume + Gemini 4 Neon checks the page', j2: 'his mail updates every application + Claude Sonnet 5.5 sums it up' }, capL = [...R.children].find(c => /^a cloud browser finds the job/.test(c.textContent.trim()));
+  const CAP = { home0: 'Google embeddings + Gemini 4 Neon organize his activity', home: 'Google embeddings + Gemini 4 Neon organize his activity', j1: 'a cloud browser finds the job + Claude Sonnet 5.5 scores the fit', j3: 'Claude Sonnet 5.5 edits his resume + Gemini 4 Neon checks the page', j2: 'his mail updates every application + Claude Sonnet 5.5 sums it up' }, capL = [...R.children].find(c => /^a cloud browser finds the job/.test(c.textContent.trim()));
   let capNow = ''; L.onkey = k => { const t = CAP[k]; if (!t || !capL || t === capNow) return; const first = !capNow; capNow = t; if (first || asleep() || shown !== o) { capL.textContent = t; return; } recedeEl(capL, () => { capL.getAnimations().forEach(a => a.cancel()); capL.textContent = capNow; arriveEl(capL, 40, { ms: 700, blur: 3 }); }, { ms: 380, blur: 3 }); };
   // the laptop he was just on crosses to the right first, and then the old desktop comes up in the place it left
   const said6 = [...R.children].find(c => /^6 apps/.test(c.textContent.trim())); o.own = new Set([...old.children, old.shadow, said6]);
