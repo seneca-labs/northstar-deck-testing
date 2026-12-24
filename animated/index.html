@@ -108,7 +108,7 @@ const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cl
 const box = (e, x, y, w, h, r) => { Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); if (r != null) e.style.borderRadius = typeof r === 'number' ? r + 'px' : r; return e; };
 const HOSTED = /github\.io$/.test(location.hostname) || /[?&]hosted/.test(location.search);
 const STILL = /[?&]still/.test(location.search);
-const VER = '1224f';
+const VER = '1224g';
 const slides = [];
 </script>
 <script src="engine.js?v=1224f"></script>
@@ -533,42 +533,15 @@ const RING = { home: ['home', '7 things today'], music: ['the golden hour beat',
   usm: ['the haller, assembled', 'usm, now'], jordan: ['the pitch film', 'air jordan, after'], feed: ['the feed', 'gilead, tonight'] };
 const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.key); return S.ringTo(w, rest.map(k => [RING[k][0], RING[k][1], k]), rest.indexOf(to), to, opt); };
 
-// 9 slide 5: home, and the spaces behind it
-{ const o = productSlide(8); const S = o.S, K = o.keys = ['home', 'polaris', 'piano', 'bookcase', 'reunion'];
-  caption(o, { home: 'BGE-M3 embeddings find the right memory + Claude Sonnet 5.5 picks up where you left off', polaris: 'Claude Sonnet 5.5 writes the site + Gemini 4 Neon checks how it looks', piano: 'Basic Pitch hears every note + Claude Sonnet 5.5 teaches the piece', bookcase: 'Gemini 4 Neon reads the manual + Claude Sonnet 5.5 builds each step in Blender', reunion: "GPT Image 2.5 draws the oak + SAM 3 cuts out grandpa's jacket to match its navy" });
-  // the piano plays: the notes fall onto the keys, the keys answer, and the count of clean notes climbs
-  const playPiano = () => {
-    const roll = [...S.root.querySelectorAll('div')].find(d => _px(d.style.height) === 520 && d.children.length > 30); if (!roll) return;
-    roll.style.overflow = 'hidden';
-    const notes = [...roll.children].filter(n => /8px/.test(n.style.borderRadius) || /2px inset/.test(n.style.boxShadow)), lane = document.createElement('div');
-    Object.assign(lane.style, { position: 'absolute', inset: '0' }); roll.appendChild(lane);
-    notes.forEach(n => { lane.appendChild(n); const c = n.cloneNode(true); c.style.top = (_px(n.style.top) - 540) + 'px'; lane.appendChild(c); });
-    loop(S, lane, [{ transform: 'translateY(0px)' }, { transform: 'translateY(540px)' }], 7200);
-    const piece = topPiece(S, roll), keys = [...piece.querySelectorAll('div')].filter(d => !roll.contains(d) && /^(rgb\(127, 162, 219\)|rgb\(233, 169, 132\))$/.test(d.style.backgroundColor) && !/blur/.test(d.style.filter));
-    keys.forEach((kx, i) => loop(S, kx, [{ opacity: 1 }, { opacity: 0.35, offset: 0.5 }, { opacity: 1 }], 1200, { delay: i * 300, easing: 'ease-in-out' }));
-    piece.querySelectorAll('div').forEach(d => { if (/blur/.test(d.style.filter) && !roll.contains(d)) loop(S, d, [{ opacity: 0.85 }, { opacity: 0.25, offset: 0.5 }, { opacity: 0.85 }], 1200, { easing: 'ease-in-out' }); });
-    const n = S.find(/^12$/); let c = 12; if (n) S.every(() => { c++; retext(n, String(c)); }, 2400);
-  };
-  const shelfIn = () => { ['slide it in', 'pin ring', '4th hole up'].forEach(n => { const e = [...S.root.children].find(c => c.getAttribute('layer-name') === n || c.textContent.trim() === n); if (e) { e.getAnimations().forEach(a => a.cancel()); e.style.opacity = 0; } }); };
-  // the bookcase: the arrow shows the shelf sliding in and the pin's ring calls the eye, then the step is done
-  const buildBookcase = () => { const arrow = [...S.root.children].find(c => c.getAttribute('layer-name') === 'slide it in'), pin = [...S.root.children].find(c => c.getAttribute('layer-name') === 'pin ring');
-    loop(S, arrow, [{ transform: 'translate(0px, 0px)', opacity: 1 }, { transform: 'translate(16px, -11px)', opacity: 0.55, offset: 0.6 }, { transform: 'translate(0px, 0px)', opacity: 1 }], 1800, { easing: 'ease-in-out' });
-    loop(S, pin, [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.45)', opacity: 0.35, offset: 0.6 }, { transform: 'scale(1)', opacity: 1 }], 1800, { easing: 'ease-in-out' }); };
-  const layer = n => { const e = S.find(n), row = e && (rowOf(S, e) || e.parentNode); if (!row) return; const was = S.root.querySelector('.lit'); if (was) { was.classList.remove('lit'); was.style.backgroundColor = 'transparent'; } row.classList.add('lit'); row.style.transition = 'background-color 200ms'; row.style.backgroundColor = '#FFFFFF2E'; row.style.borderRadius = '9px'; };
-  // on the web page, what is pressed is what gets picked: an outline draws around it and the panel on the right says where it is
-  const pick = (x, y, wd, h, says) => { const old = S.root.querySelector('.pick'); if (old) old.remove(); const p = el('div', 'pick', S.root); Object.assign(p.style, { position: 'absolute', left: x + 'px', top: y + 'px', width: wd + 'px', height: h + 'px', outline: '3px solid #2F7BFF', borderRadius: '3px', zIndex: 50 });
-    [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([i, j]) => { const d = el('div', '', p); Object.assign(d.style, { position: 'absolute', left: i * 100 + '%', top: j * 100 + '%', width: '11px', height: '11px', margin: '-6px 0 0 -6px', background: '#fff', border: '2px solid #2F7BFF', borderRadius: '3px', boxSizing: 'border-box' }); });
-    if (!asleep()) p.animate([{ clipPath: 'inset(-10px 100% 100% -10px)' }, { clipPath: 'inset(-10px -10px -10px -10px)' }], { duration: 280, easing: EASE.water }); [[S._x || (S._x = S.find('\u2212120')), says[0]], [S._y || (S._y = S.find('\u221280')), says[1]], [S._w || (S._w = S.find('1440')), says[2]]].forEach(([e, t]) => { if (e && e.isConnected) retext(e, t); }); };
-  runner(o, async w => {
-    await S.open('home'); await w(3600);
-    await trail(S, w, K, 'polaris'); S._x = S._y = S._w = null; await w(1600); await S.press(w, [986, 430]); pick(948, 334, 82, 178, ['956', '162', '164']); layer('hero media'); await w(2300); await S.press(w, [1054, 650]); pick(1022, 590, 66, 96, ['180', '146', '132']); layer('image'); await w(2300);
-    await trail(S, w, K, 'piano'); playPiano(); await w(7000);
-    await trail(S, w, K, 'bookcase'); buildBookcase(); await w(3200); await S.press(w, 'shelf is in'); shelfIn(); swapLook(rowOf(S, 'pins and the loose shelf'), rowOf(S, 'strap it to the wall')); tickOff(S, 'pins and the loose shelf', 'nail on the back'); retext(S.find('10 of 12'), '11 of 12'); await w(3200);
-    await trail(S, w, K, 'reunion', { hold: [/^fixing the spacing on family reunion/] }); await w(1700); await S.say(w, null, ['looking at the lettering']); await w(1700);
-    // the order follows the sizes as the family sends them in
-    await S.press(w, 'sizes'); const n = S.find(/^21 of 34 sizes in$/); for (let k = 22; n && k <= 26; k++) { retext(n, k + ' of 34 sizes in'); await w(620); } await w(2200);
-    await trail(S, w, K, 'home'); await w(600);
-  });
+// 9 slide 5: the way in. what you use, what north reads, what you spend time on, then home, and three moments opened from the drawer.
+// it is one film in the laptop, drawn with the product's own screens, and the whole slide is at dusk
+{ const o = slide(8), R = o.root, lap = laptopOf(o), m = lap.media, DUSK = 'linear-gradient(in oklab 180deg, #1E1F2E 0%, #26273D 9%, #33334F 18%, #45405F 27%, #5B4C6B 34%, #735A75 40%, #8D6B7D 45%, #A67F84 49%, #B9958E 53%, #BFA396 57%, #B5A5A1 61%, #A4A1A8 65%, #959CAC 69%, #8E97AA 74%, #8A94A6 80%, #8A94A6 100%)';
+  shift(lap, HOME.x - _px(m.style.left), HOME.y - _px(m.style.top)); o.lap = o.cam = lap; o.sky = DUSK;
+  [...R.children].forEach(c => { const t = c.textContent.trim(); if (t === 'product') Object.assign(c.style, { left: '774px', top: '67px', width: '915px' }); else if (/^instead of trapping/.test(t)) c.style.color = '#FFFFFF'; });
+  film(o, screenOf(m), 'wayin');
+  const WORDS = { in: 'BGE-M3 embeddings sort what he brings in + Claude Sonnet 5.5 learns what he cares about', home: 'BGE-M3 embeddings find the right memory + Claude Sonnet 5.5 picks up where you left off', chord: 'Basic Pitch hears the chord + Claude Sonnet 5.5 explains it', bookcase: 'Gemini 4 Neon reads the manual + Claude Sonnet 5.5 builds each step in Blender', polaris: 'Claude Sonnet 5.5 writes the site + Gemini 4 Neon checks how it looks' }, WHEN = [[0, 'in'], [24.9, 'home'], [28.7, 'chord'], [34.3, 'bookcase'], [40.4, 'polaris'], [45.8, 'home']];
+  const S = o.S = {}, c = caption(o, WORDS); c.style.color = '#FFFFFFD9'; o.S = null;
+  runner(o, async w => { const t = FILMS.time('wayin'); let k = 'in'; for (const [at, n] of WHEN) if (t >= at) k = n; S.onkey(k); await w(150); });
 }
 
 // 10 slide 5.1: moments. the beat, what to wear, and the bird at the window
