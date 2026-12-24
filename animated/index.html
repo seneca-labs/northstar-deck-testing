@@ -48,6 +48,7 @@
   .stage .mv.slow, .stage .host > div > .mv.slow { transition-duration: 1700ms, 1700ms, 1700ms, 1700ms, 1100ms, 1100ms; transition-timing-function: cubic-bezier(.45,0,.55,1); }
   .stage .host > div > .mv, .stage .mv { transition: background-color 680ms cubic-bezier(.4,0,.1,1), color 680ms cubic-bezier(.4,0,.1,1), border-color 680ms cubic-bezier(.4,0,.1,1), outline-color 680ms cubic-bezier(.4,0,.1,1), box-shadow 680ms cubic-bezier(.4,0,.1,1), opacity 680ms cubic-bezier(.4,0,.1,1); }
   .stage .host > div > .dim { filter: blur(10px) !important; opacity: 0.3 !important; }
+  .stage .host > div > .dim.gone, .lite .stage .host > div > .dim.gone { opacity: 0 !important; transition: opacity 380ms cubic-bezier(.4,0,.6,1); }
   .stage .host > div > .bf { animation: drift-in 7.6s cubic-bezier(.37,0,.63,1) infinite; }
   .stage .host > div > .bs { animation: ground-in 7.6s cubic-bezier(.37,0,.63,1) infinite; }
   .ripple { position: absolute; width: calc(68 * var(--u)); height: calc(68 * var(--u)); margin: calc(-34 * var(--u)) 0 0 calc(-34 * var(--u)); box-sizing: border-box; border-radius: 50%; border: calc(2.5 * var(--u)) solid #fff; opacity: 0; }
@@ -95,9 +96,9 @@
 </style>
 </head>
 <body>
-<script src="slides-data.js?v=1224e"></script>
-<script src="boards-data.js?v=1224e"></script>
-<script src="body-data.js?v=1224e"></script>
+<script src="slides-data.js?v=1224f"></script>
+<script src="boards-data.js?v=1224f"></script>
+<script src="body-data.js?v=1224f"></script>
 <div id="wrap"><div id="skyT"></div><div id="skyB"></div><div id="sky"></div><canvas id="rain"></canvas><div id="fit"></div></div>
 <div id="count"></div>
 <div id="rev"><button id="recb" title="record a voice note for this slide (r)"><span class="dot"></span><span id="recl">voice note</span></button><span class="where" id="revw"></span><span class="said" id="revs"></span><input id="revt" placeholder="or type a note, enter to save"><button id="revc" style="display:none">copy notes</button></div>
@@ -107,10 +108,10 @@ const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cl
 const box = (e, x, y, w, h, r) => { Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); if (r != null) e.style.borderRadius = typeof r === 'number' ? r + 'px' : r; return e; };
 const HOSTED = /github\.io$/.test(location.hostname) || /[?&]hosted/.test(location.search);
 const STILL = /[?&]still/.test(location.search);
-const VER = '1224e';
+const VER = '1224f';
 const slides = [];
 </script>
-<script src="engine.js?v=1224e"></script>
+<script src="engine.js?v=1224f"></script>
 <script>
 // ---- the slides are the final deck's own code. each helper below finds a piece of a slide by its layer name ----
 const kit = i => parseHTML(SD[i].html);
@@ -213,23 +214,22 @@ window.dressBoard = (key, root) => {
   if (BD[key].w === 1920 && !/^(clothes|fit|bird)$/.test(key)) [...root.children].forEach(e => { const l = _px(e.style.left), t = _px(e.style.top), h = _px(e.style.height) || 30; if (t > 60 && t < 95 && l < 135 && h <= 34 && e.style.outlineStyle !== 'solid') e.style.opacity = 0.5; });
 };
 // a figure drawn in the app's colors. what the exercise works is lit, and in the curls the arms lift with the count
-const WORKS = { chest: { on: ['chest'], some: ['triceps', 'deltoids'], says: ['chest', 'triceps'] }, curls: { on: ['biceps'], some: ['forearm'], says: ['biceps', 'forearms'] } };
+const WORKS = { chest: { says: ['chest', 'shoulders'] }, curls: { says: ['biceps', 'forearms'] } };
+// each exercise is 48 drawings of one body, from the start of the lift to the top of it, on one sheet. a moment between two of them is
+// both of them, each by its share, so the lift has no steps in it
+const LIFT = { chest: 'pics/fig/press.webp', curls: 'pics/fig/curls.webp' }, SHEET = {};
+const sheet = k => { if (!SHEET[k]) { const im = SHEET[k] = new Image(); im.decoding = 'async'; im.src = LIFT[k] + '?v=' + VER; } return SHEET[k]; };
 function figure(node, what) {
-  const B = window.BODY, ALL = (k, side) => (B[k][side] || []).map(d => '<path d="' + d + '"/>').join(''), g = (k, side) => '<g class="mus" data-m="' + k + '">' + ALL(k, side) + '</g>';
-  const still = ['trapezius', 'neck', 'chest', 'obliques', 'abs', 'adductors', 'quadriceps', 'deltoids'].map(k => ['common', 'left', 'right'].map(sd => g(k, sd)).join('')).join('') + '<g class="skin">' + ALL('head', 'common') + ALL('hair', 'common') + '</g>';
-  const bell = '<g class="bell"><rect x="-58" y="-9" width="116" height="18" rx="9"/><rect x="-92" y="-42" width="34" height="84" rx="13"/><rect x="58" y="-42" width="34" height="84" rx="13"/><circle r="25" class="skin"/></g>';
-  const arm = (side, sx, sy, turn) => '<g class="arm" transform="rotate(' + turn + ' ' + sx + ' ' + sy + ')">' + g('triceps', side) + g('biceps', side) + '<g class="fore" data-side="' + side + '">' + g('forearm', side) + '</g>' + bell + '</g>';
-  node.textContent = ''; Object.assign(node.style, { backgroundImage: 'linear-gradient(180deg, #5F7F9F 0%, #4B6682 100%)', overflow: 'hidden', isolation: 'isolate' });
-  node.innerHTML = '<svg viewBox="6 40 712 712" style="position:absolute;inset:0;width:100%;height:100%" preserveAspectRatio="xMidYMin slice"><g>' + still + arm('left', 236, 362, -9) + arm('right', 491, 362, 9) + '</g></svg><div class="tags" style="position:absolute;left:18px;top:18px;display:flex;flex-direction:column;gap:7px"></div>';
-  node.querySelectorAll('.skin').forEach(e => { e.setAttribute('fill', '#C9D6E3'); }); node.querySelectorAll('.bell').forEach(e => e.setAttribute('fill', '#E9EEF4')); node.querySelectorAll('.bell .skin').forEach(e => e.setAttribute('fill', '#C9D6E3'));
-  node.querySelectorAll('.arm .mus').forEach(e => { e.setAttribute('stroke', '#54738F'); e.setAttribute('stroke-width', '7'); e.setAttribute('paint-order', 'stroke'); });
-  node._work = k => { const W = WORKS[k]; node.querySelectorAll('.mus').forEach(e => { const m = e.dataset.m; e.style.transition = 'fill 700ms ' + EASE.soft; e.style.fill = W.on.includes(m) ? '#FFE58A' : W.some.includes(m) ? '#D9D6A6' : '#9FB5CB'; });
-    node.querySelector('.tags').innerHTML = W.says.map((t, i) => '<div style="display:flex;align-items:center;gap:9px;font:600 15px/20px Inter,system-ui;color:#fff"><i style="width:10px;height:10px;border-radius:50%;background:' + (i ? '#D9D6A6' : '#FFE58A') + '"></i>' + t + '</div>').join(''); };
-  // u: 0 hanging, 1 at the top. seen from the front, a forearm coming up toward you gets shorter, then turns over
-  const EL = { left: [190, 507, 16.7, -1], right: [537, 502, -16.7, 1] };
-  node._lift = u => { const th = (10 + u * 128) * Math.PI / 180, c = Math.cos(th), k = 1 + 0.2 * Math.sin(th); node.querySelectorAll('.arm').forEach(a => { const f = a.querySelector('.fore'), [x, y, q, dir] = EL[f.dataset.side], b = a.querySelector('.bell'), L = 205, ax = Math.sin(q * Math.PI / 180), ay = Math.cos(q * Math.PI / 180); f.setAttribute('transform', 'translate(' + x + ' ' + y + ') rotate(' + q + ') scale(1 ' + c.toFixed(3) + ') rotate(' + -q + ') translate(' + -x + ' ' + -y + ')'); b.setAttribute('transform', 'translate(' + (x - ax * L * c) + ' ' + (y + ay * L * c) + ') rotate(' + -9 * dir + ') scale(' + k + ')'); }); };
-  node.querySelectorAll('.bell').forEach(b => { b.style.display = what === 'curls' ? '' : 'none'; }); if (what !== 'curls') { node.querySelectorAll('.fore').forEach(f => f.insertAdjacentHTML('beforeend', '<g fill="#C9D6E3">' + ALL('hands', f.dataset.side) + '</g>')); }
-  node._work(what); node._lift(0); node._fig = true; }
+  const FW = 400, FH = 462, N = 48, ACROSS = 8, DOWN = 6; node.textContent = ''; Object.assign(node.style, { backgroundImage: 'none', backgroundColor: '#4B6682', overflow: 'hidden', isolation: 'isolate' });
+  const mk = () => { const c = document.createElement('canvas'); c.width = FW; c.height = FH; Object.assign(c.style, { position: 'absolute', left: '50%', bottom: 0, height: '100%', aspectRatio: FW + ' / ' + FH, translate: '-50% 0', transition: 'opacity 700ms ' + EASE.soft }); node.appendChild(c); return c; };
+  const L = {}, tags = el('div', '', node); Object.assign(tags.style, { position: 'absolute', left: '18px', top: '18px', display: 'flex', flexDirection: 'column', gap: '7px', zIndex: 2 }); let now = what, at = 0;
+  const draw = (k, u) => { const im = sheet(k), c = L[k] || (L[k] = mk()), g = c.getContext('2d'), q = Math.min(1, Math.max(0, u)) * (N - 1), a = Math.min(N - 2, Math.floor(q)), f = q - a; if (!im.complete || !im.naturalWidth) { im.addEventListener('load', () => draw(k, at), { once: true }); return; }
+    const w = im.naturalWidth / ACROSS, h = im.naturalHeight / DOWN, put = (n, o) => { if (o < 0.004) return; g.globalAlpha = o; g.drawImage(im, (n % ACROSS) * w, Math.floor(n / ACROSS) * h, w, h, 0, 0, FW, FH); }; g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, FW, FH); g.globalCompositeOperation = 'lighter'; put(a, 1 - f); put(a + 1, f); };
+  node._work = k => { now = k; draw(k, at); Object.keys(L).forEach(n => { L[n].style.opacity = n === k ? 1 : 0; });
+    tags.innerHTML = WORKS[k].says.map((t, i) => '<div style="display:flex;align-items:center;gap:9px;font:600 15px/20px Inter,system-ui;color:#fff"><i style="width:10px;height:10px;border-radius:50%;background:' + (i ? '#E3DCA6' : '#FFE07A') + '"></i>' + t + '</div>').join(''); };
+  // u: 0 at the start of the lift, 1 at the top of it
+  node._lift = u => { at = u; Object.keys(L).forEach(k => { if (k === now || +getComputedStyle(L[k]).opacity > 0.01) draw(k, u); }); };
+  Object.keys(LIFT).forEach(sheet); node._work(what); node._fig = true; }
 const live = (node, w, h, touch) => { const S = stage(screenOf(node), w, h, touch); S.dress = window.dressBoard; return S; };
 
 // ---- small things a board does while it is on screen ----
@@ -346,19 +346,19 @@ function dayFilm(o, R, kind, lines, floor) {
   const D = dayFilm(o, R, 'before', LINES, FLOOR), APPS = ['w1', 'w2', 'w3', 'w4', 'j1', 'j2', 'j3', 'j4', 'd1', 'd2', 'd3', 'd4', 'f1', 'f2', 'f4']; o.assets = [...D.assets, 'vid/movie_loop.webp', ...APPS.map(a => 'pics/day/' + a + '.webp')];
   const floorL = el('div', 'abs', R), cardL = el('div', 'abs', R); [floorL, cardL].forEach(l => box(l, 640, 270, 1140, 760)); floorL.setAttribute('layer-name', 'floor bars'); cardL.setAttribute('layer-name', 'his screens');
   // where the two screens stand in each kind of part
-  const PH = { w: 278, h: 603, r: 44, iw: 720 }, LT = { w: 536, h: 335, r: 14, iw: 1585 };
-  const KIND = { phone: [Object.assign({ x: 226, y: 34 }, PH), Object.assign({ x: 616, y: 34 }, PH)], laptop: [Object.assign({ x: 2, y: 150 }, LT), Object.assign({ x: 582, y: 150 }, LT)], night: [{ w: 780, h: 585, r: 24, iw: 780, x: 6, y: 52 }, { w: 270, h: 585, r: 42, iw: 720, x: 844, y: 52 }] };
+  const PH = { w: 266, h: 577, r: 40, iw: 720, y: 50 }, LT = { w: 536, h: 335, r: 14, iw: 1585, y: 172, floor: 864 };
+  const KIND = { phone: [Object.assign({ x: 28 }, PH), Object.assign({ x: 418 }, PH), Object.assign({ x: 817 }, PH)], laptop: [Object.assign({ x: 2 }, LT), Object.assign({ x: 582 }, LT)], night: [{ w: 780, h: 585, r: 24, iw: 780, x: 6, y: 52 }, { w: 270, h: 585, r: 42, iw: 720, x: 844, y: 52 }] };
   let cards = [], tok = 0;
   // one app on one screen
   const page = (c, key) => { const K = c.K, pg = { off: [] }, w = el('div', 'abs', c.scr); Object.assign(w.style, { inset: 0, overflow: 'hidden', background: '#fdfdfd' }); pg.el = w; pg.in = el('div', 'abs', w);
     Object.assign(pg.in.style, { left: 0, top: 0, width: K.iw + 'px', height: Math.ceil(K.h * K.iw / K.w) + 'px', transformOrigin: '0 0', transform: 'scale(' + K.w / K.iw + ')', background: key === 'film' ? '#000' : BUILT[key] ? '#fdfdfd' : 'url(pics/day/' + key + '.webp) 0 0 / 100% auto no-repeat' }); if (BUILT[key]) BUILT[key](pg); return pg; };
   const open = (i, key, kind, still) => { const K = KIND[kind][i], c = { K, i }, W = K.w + 2 * RIM, H = K.h + 2 * RIM;
-    c.sh = el('div', 'abs', floorL); box(c.sh, K.x, 998 - 270, W, 20); c.fl = el('div', 'floor sh', c.sh); Object.assign(c.fl.style, { width: '100%', height: '100%', background: FLOOR });
+    c.sh = el('div', 'abs', floorL); box(c.sh, K.x, (K.floor || 998) - 270, W, 20); c.fl = el('div', 'floor sh', c.sh); Object.assign(c.fl.style, { width: '100%', height: '100%', background: FLOOR });
     c.pos = el('div', 'abs', cardL); box(c.pos, K.x, K.y, W, H); const g = el('div', 'fl', c.pos); g.style.setProperty('--amp', AMP.device + 'px'); c.body = el('div', 'abs', g); Object.assign(c.body.style, { inset: 0 });
     const rim = el('div', 'abs', c.body); Object.assign(rim.style, { inset: 0, borderRadius: K.r + RIM + 'px', background: '#FFFFFF5C' });
     c.scr = el('div', 'abs', c.body); Object.assign(c.scr.style, { inset: RIM + 'px', borderRadius: K.r + 'px', overflow: 'hidden', isolation: 'isolate', background: '#101114' });
     c.pg = page(c, key); if (LIFE[key] && !still) LIFE[key](c.pg); cards[i] = c; return c; };
-  // both screens come up together
+  // they all come up together
   const raise = () => { inStep(); cards.forEach(c => { arriveEl(c.body, 0, { ms: 820, blur: 5, ease: EASE.soft }); arriveEl(c.fl, 0, { ms: 820, blur: 0 }); }); };
   const shut = cs => cs.forEach(c => { c.pg.off.forEach(f => f()); c.pos.remove(); c.sh.remove(); });
   // he leaves one app for the next: the whole screen slides over, the way a phone or a laptop does it
@@ -384,7 +384,7 @@ function dayFilm(o, R, kind, lines, floor) {
       let t = 3730; c.run = true; c.off.push(repeat(1000, () => { if (c.run) { t++; now.textContent = Math.floor(t / 3600) + ':' + two(Math.floor(t / 60) % 60) + ':' + two(t % 60); } }));
       c.glyph = el('div', 'abs', c.in); box(c.glyph, 340, 243, 100, 100, 50); Object.assign(c.glyph.style, { background: '#0000008C', opacity: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }); c.glyph.innerHTML = '<svg width="44" height="44" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/></svg>'; },
     // the video he found, open
-    watch: c => { patch(c, 0, 0, 720, 100, '#000'); piece(c, F2, 0, 238, 720, 354, 0, 100); const cap = patch(c, 0, 454, 720, 6, '#D7D7DA'), bar = el('div', 'abs', cap); box(bar, 0, 0, 0, 6); bar.style.background = '#E4322B'; bar.animate([{ width: '4px' }, { width: '46px' }], { duration: 9000, fill: 'both' });
+    watch: c => { patch(c, 0, 0, 720, 100, '#000'); { const b = el('div', 'abs', c.in); box(b, 0, 0, 720, 66); b.style.background = 'url(pics/day/bar-dark.webp) 0 0 / 100% 100% no-repeat'; } piece(c, F2, 0, 238, 720, 354, 0, 100); const cap = patch(c, 0, 454, 720, 6, '#D7D7DA'), bar = el('div', 'abs', cap); box(bar, 0, 0, 0, 6); bar.style.background = '#E4322B'; bar.animate([{ width: '4px' }, { width: '46px' }], { duration: 9000, fill: 'both' });
       say(c, 'The Ending Explained in 28 Minutes', 28, 486, { font: '700 35px/44px "Inter", system-ui, sans-serif' }); say(c, '2.4M views, 1 year ago', 28, 536, { color: '#606065', font: '500 25px/32px "Inter", system-ui, sans-serif' }); piece(c, F2, 14, 616, 70, 70, 28, 592, 1, 35); say(c, 'Evan Price', 116, 610, { fontWeight: 700 });
       const pill = (t, x, w, dark) => { const e = say(c, t, x, dark ? 598 : 694, { width: w + 'px', height: '58px', borderRadius: '29px', background: dark ? '#0B0B0C' : '#ECECEE', color: dark ? '#fff' : '#0B0B0C', textAlign: 'center', font: '600 25px/58px "Inter", system-ui, sans-serif' }); return e; }; pill('Subscribe', 512, 180, true); pill('128K', 28, 140); c.share = pill('Share', 184, 150); pill('Download', 350, 180); pill('Save', 546, 140);
       piece(c, F2, 0, 690, 720, 871, 0, 790); },
@@ -393,15 +393,15 @@ function dayFilm(o, R, kind, lines, floor) {
       const T = [['did you finish it??', 0], ['yes but how is he moving the books', 1], ['', 2], ['watch this part and explain it to me', 1], ['gravity', 0], ['what do you mean gravity', 1]].map(([t, me]) => { const e = el('div', '', L); Object.assign(e.style, { alignSelf: me ? 'end' : 'start', background: me ? '#0A7CFF' : '#E6E6EA', color: me ? '#fff' : '#0B0B0C', borderRadius: '30px', padding: '13px 24px', font: '500 28px/36px "Inter", system-ui, sans-serif' }); e.textContent = t;
         if (me === 2) { Object.assign(e.style, { width: '398px', height: '217px', padding: 0, borderRadius: '28px', backgroundImage: F4, backgroundSize: '720px auto', backgroundPosition: '-28px -517px' }); } return e; }); c.lines = T; } };
   const RUN = [
-    async w => { await w(6400); swipe(0, 'w3'); await w(3400); swipe(1, 'w4'); await w(5400); },
+    async w => { await w(8200); swipe(2, 'w4'); await w(6200); },
     async w => { await w(6200); swipe(0, 'j3'); await w(3600); swipe(1, 'j4'); await w(5600); },
-    async w => { await w(6200); swipe(0, 'd3'); await w(3400); swipe(1, 'd4'); await w(5400); },
+    async w => { await w(8200); swipe(2, 'd4'); await w(6200); },
     async w => { const T = cards[0], P = () => cards[1].pg;
       // the film is playing. he pauses it to ask
       const ask = P(), blank = patch(ask, 0, 168, 720, 1240), hello = say(ask, 'What can I help with?', 0, 700, { width: '720px', textAlign: 'center', font: '600 40px/52px "Inter", system-ui, sans-serif' }), type = async (c, text, e, step) => { for (const ch of text) { e.textContent += ch; await w(step || 46); } };
       await w(3400); touch(T.pg, 390, 293); await w(260); FILMS.pause('movie_loop'); T.pg.run = false; T.pg.glyph.animate([{ opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1 }], { duration: 320, easing: EASE.settle, fill: 'forwards' }); await w(1300);
       // the first app writes him an essay
-      const f = patch(ask, 100, 1412, 440, 50, '#f1f1f1'), t = say(ask, '', 0, 7, { font: '500 30px/36px "Inter", system-ui, sans-serif' }); f.appendChild(t); t.style.position = 'absolute'; f.style.overflow = 'hidden'; await type(ask, 'how is cooper moving the books', t); await w(420); touch(ask, 662, 1457, true); await w(260); f.remove(); hello.remove(); Object.assign(blank.style, { top: '312px', height: '1096px' });
+      const f = patch(ask, 100, 1428, 440, 56, '#f1f1f1'), t = say(ask, '', 8, 10, { font: '500 30px/36px "Inter", system-ui, sans-serif' }); f.appendChild(t); t.style.position = 'absolute'; f.style.overflow = 'hidden'; await type(ask, 'how is cooper moving the books', t); await w(420); touch(ask, 662, 1457, true); await w(260); f.remove(); hello.remove(); Object.assign(blank.style, { top: '312px', height: '1096px' });
       const dot = patch(ask, 34, 336, 22, 22, '#0B0B0C'); dot.style.borderRadius = '50%'; dot.animate([{ scale: 0.7, opacity: 0.5 }, { scale: 1, opacity: 1 }], { duration: 520, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }); await w(1500); dot.remove(); blank.remove(); written(0, 312, 720, 1096, 3400, 0)(ask); await w(4300);
       // so he leaves, and searches for it all over again
       swipe(1, 'f2'); const s = P(), hid = patch(s, 0, 152, 720, 1409), q = patch(s, 92, 84, 392, 48, '#eaeaea'), qt = say(s, '', 10, 6, { font: '500 27px/36px "Inter", system-ui, sans-serif' }); q.appendChild(qt); q.style.overflow = 'hidden'; await w(1000); await type(s, 'interstellar bookshelf explained', qt); await w(420);
@@ -409,12 +409,12 @@ function dayFilm(o, R, kind, lines, floor) {
       touch(s, 360, 415); await w(300); swipe(1, 'watch'); await w(3000);
       // and sends it to his friend from there
       const v = P(); touch(v, 259, 723, true); await w(260); const sheet = el('div', 'abs', v.in); box(sheet, 0, 1561 - 560, 720, 620, 44); Object.assign(sheet.style, { background: '#F6F6F8', boxShadow: '0 -20px 60px #00000040' }); const inn = { in: sheet, off: v.off }; say(inn, 'Share', 40, 40, { font: '700 36px/44px "Inter", system-ui, sans-serif' });
-      [['Marcus', '', 0], ['mom', '#C98A6B', 1], ['Tasha', '#7D8FC4', 2], ['Copy link', '#A6A6AC', 3]].forEach(([n, col, i]) => { const x = 40 + i * 164, a = i ? patch(inn, x + 14, 128, 110, 110, col) : piece(inn, F4, 317, 72, 86, 86, x + 14, 128, 1.28, 55); a.style.borderRadius = '55px'; say(inn, n, x, 254, { width: '138px', textAlign: 'center', font: '500 24px/32px "Inter", system-ui, sans-serif' }); if (i) { const l = say({ in: a }, n === 'Copy link' ? '' : n[0].toUpperCase(), 0, 0, { width: '110px', textAlign: 'center', color: '#fff', font: '600 46px/110px "Inter", system-ui, sans-serif' }); } });
+      [['Marcus', '', 0], ['mom', '#C98A6B', 1], ['Tasha', '#7D8FC4', 2], ['Copy link', '#A6A6AC', 3]].forEach(([n, col, i]) => { const x = 40 + i * 164, a = i ? patch(inn, x + 14, 128, 110, 110, col) : piece(inn, F4, 317, 72, 86, 86, x + 14, 128, 1.28, 55); a.style.borderRadius = '55px'; say(inn, n, x, 254, { width: '138px', textAlign: 'center', font: '500 24px/32px "Inter", system-ui, sans-serif' }); if (i) { const l = say({ in: a }, n === 'Copy link' ? '' : n[0].toUpperCase(), 0, 0, { width: '110px', textAlign: 'center', color: '#fff', font: '600 46px/110px "Inter", system-ui, sans-serif' }); if (n === 'Copy link') a.innerHTML = '<svg width="110" height="110" viewBox="0 0 110 110" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"><path d="M49 61a13 13 0 0 0 18.400 0l10-10A13 13 0 0 0 59 32.600l-5 5M61 49a13 13 0 0 0-18.400 0l-10 10A13 13 0 0 0 51 77.400l5-5"/></svg>'; } });
       sheet.animate([{ translate: '0 620px' }, { translate: '0 0' }], { duration: 520, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'both' }); await w(1700); touch(v, 109, 1561 - 560 + 183, true); await w(320); swipe(1, 'texts');
       const m = P(); m.lines.forEach((e, i) => { if (i > 1) e.style.visibility = 'hidden'; }); await w(1200); for (const [i, wait] of [[2, 1500], [3, 2200], [4, 1700], [5, 2600]]) { m.lines[i].style.visibility = ''; m.lines[i].animate([{ opacity: 0, translate: '0 22px' }, { opacity: 1, translate: '0 0' }], { duration: 380, easing: EASE.settle }); await w(wait); } }];
   // a touch on one of his screens
   function touch(c, x, y, dark) { const e = el('div', 'abs', c.in); const r = 62; box(e, x - r, y - r, 2 * r, 2 * r, r); Object.assign(e.style, { background: dark ? '#0000003D' : '#FFFFFF66', border: '4px solid ' + (dark ? '#00000059' : '#FFFFFFCC'), boxSizing: 'border-box', zIndex: 9 }); e.animate([{ scale: 0.15, opacity: 1 }, { scale: 1.1, opacity: 0 }], { duration: 640, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'both' }).onfinish = () => e.remove(); }
-  const FIRST = [['w1', 'w2'], ['j1', 'j2'], ['d1', 'd2'], ['film', 'f1']], KINDS = ['phone', 'laptop', 'phone', 'night'];
+  const FIRST = [['w1', 'w2', 'w3'], ['j1', 'j2'], ['d1', 'd2', 'd3'], ['film', 'f1']], KINDS = ['phone', 'laptop', 'phone', 'night'];
   let part = 0, alone = true, turned = -1e9, last = false;
   const wt = t => ms => new Promise((res, rej) => after(ms, () => t === tok ? res() : rej('left')));
   const play = async (i, w) => { try { await RUN[i](w); if (!alone || i === RUN.length - 1) return; turned = DK.t; turn(i + 1); } catch (e) { if (e !== 'left') console.error(e); } };
@@ -435,6 +435,7 @@ function dayFilm(o, R, kind, lines, floor) {
 const JOB = { hold: [/^ok, what would you change$/, /^lead with the consent flow/] };
 async function jobSearch(L, w) { await w(1600); await L.say(w, 'ok, what would you change'); await w(300); await L.say(w, null, ['reading your resume', 'comparing it with the posting']); await w(1900); await L.press(w, 'tailor my resume');
   L.lend('j3', [/^tailor my resume for lumen$/], /^four changes/); await L.say(w);
+  L.veil = () => topPiece(L, L.find('4 changes from north'));
   await L.to('j3', { hold: [/^four changes/, /^keep okra though$/, /^then i'll trim/], skip: [/^how long is my resume now$/, /^a page and a third/] });
   const page = topPiece(L, L.find(/^Avery James$/)), notes = topPiece(L, L.find('4 changes from north')), done = L.making(notes, ['marking up your resume'], { bare: true, ms: 3000, up: 1100 }); await done(w); await L.say(w, null, false); await w(2200);
   await L.say(w, 'keep okra though'); await w(300); await L.say(w, null, ['finding room for it']); await w(1700);
@@ -474,16 +475,18 @@ async function acceptAll(L, w) { const r = L.root, page = topPiece(L, L.find(/^A
     // from here the frame he stopped on is simply the picture, the same one the question is asked over
     const f = M.root && named(M.root, 'the film'), c = f && f.querySelector('.film'); if (c) { f.style.backgroundImage = 'url(vid/movie-hold.webp)'; await w(120); c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' }); await w(260); c.remove(); } FILMS.stop('movie'); };
   // north counts with him: the drawing lifts as he lifts, and the number turns over at the top of each curl
-  const RISE = [0, .07, .19, .41, .67, .89, .99, 1, 1, .92, .76, .55, .35, .19, .08, .02, 0];
-  const curl = () => { const T = (0.3 + FILMS.time('after1')) * 1.7 * 2, i = Math.min(15, Math.max(0, Math.floor(T))); return RISE[i] + (RISE[i + 1] - RISE[i]) * Math.min(1, T - i); };
+  const RISE = [0, .16, .33, .47, .64, .75, .88, .96, .99, .99, 1, .99, .92, .83, .70, .59, .48, .37, .28, .13, .0, .0, 0];
+  const curl = () => { const T = FILMS.time('after1') * 5, i = Math.min(RISE.length - 2, Math.max(0, Math.floor(T))), f = Math.min(1, T - i), a = RISE[Math.max(0, i - 1)], b = RISE[i], c = RISE[i + 1], d = RISE[Math.min(RISE.length - 1, i + 2)]; return Math.min(1, Math.max(0, b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))))); };
   const figOf = S => S.root && [...S.root.querySelectorAll('div')].find(d => d._fig);
   const count = () => { const of = P[2].find('of 12'); if (!of) return; const num = of.previousElementSibling, ring = of.parentNode.previousElementSibling.querySelectorAll('circle')[1], C = 2 * Math.PI * 80; let n = 0, top = true;
     const put = () => { num.textContent = n; ring.style.transition = 'stroke-dasharray 700ms ' + EASE.water; ring.setAttribute('stroke-dasharray', Math.max(0.01, C * n / 12) + ' ' + C); }; put();
-    P[2].every(() => { const f = figOf(P[2]), u = curl(); if (f) f._lift(u); if (u > 0.96 && !top) { top = true; if (n < 12) { n++; put(); } } else if (u < 0.3) top = false; }, 33); };
+    P[2].every(() => { const u = curl(); if (u > 0.96 && !top) { top = true; if (n < 12) { n++; put(); } } else if (u < 0.3) top = false; }, 33); together(P[2]); };
+  // on every phone the drawing does what he is doing, when he does it
+  const together = S => S.every(() => { const f = figOf(S); if (f) f._lift(curl()); }, 16);
   const SHOW = [
     // the workout: he picks what to do instead, and the drawing shows what it works. he asks what he lifted last, and the phone counts for him
     { up: G, hold: 1500, set() { P[0].set('w1'); swapLook(rowOf(P[0], 'targets different muscles'), rowOf(P[0], 'targets chest')); P[1].set('w2'); P[2].set('w3'); },
-      async run(w) { await w(1500); await P[0].press(w, 'dumbbell curls'); swapLook(rowOf(P[0], 'targets chest'), rowOf(P[0], 'targets different muscles')); { const f = figOf(P[0]); if (f) f._work('curls'); } await w(2600);
+      async run(w) { P.forEach(together); await w(1500); await P[0].press(w, 'dumbbell curls'); swapLook(rowOf(P[0], 'targets chest'), rowOf(P[0], 'targets different muscles')); { const f = figOf(P[0]); if (f) f._work('curls'); } await w(2600);
         await P[2].press(w, /^start set 1$/); await P[2].to('w4', { quick: true }); count(); await w(2600);
         // he says he'll try 190, and north answers him there
         await P[1].press(w, 'try 190'); { const b = P[1].find('try 190').parentNode, k = P[1].find('stay at 185').parentNode, was = P[1].find(/^185 for 3 sets/); b.style.transition = k.style.transition = 'opacity 420ms ' + EASE.soft + ', background-color 420ms ' + EASE.soft; k.style.opacity = 0.4; lift(b); retext(P[1].find('what did i bench last week'), 'i want to try 190'); retext(was, 'moving your week around'); await w(1700); retext(was, '190 for 3 sets of 5 then. i moved it to thursday, after you rest your chest.'); } await w(9000); } },
@@ -499,7 +502,7 @@ async function acceptAll(L, w) { const r = L.root, page = topPiece(L, L.find(/^A
       async run(w) { FILMS.start('movie'); const t0 = DK.t; while (FILMS.time('movie') < HOLD && DK.t - t0 < 7000) await w(16); M.tap([M.bw * 0.085, M.bh * 0.74]); await stop(w); await w(900);
         await M.to('m2', { hold: [/^how is he moving her books$/, /^he's behind her shelf/, /^how the books fall/] });
         await w(500); await M.say(w, 'how is he moving her books'); await w(300); await M.say(w, null, ['looking at the scene', 'finding the right moment']); await w(500); await M.say(w, null, false);
-        await w(2200); await M.press(w, 'how the books fall'); await M.to('m3'); { const got = [...M.root.children].filter(c => M.box(c).h > 200 && M.box(c).y > 120 && M.box(c).w < M.bw * 0.95); if (got.length) await M.making(got, ['building the bookshelf', 'lighting it like the film'], { ms: 3600 })(w); } M.tick(/^1:52/, 1); await w(5200);
+        await w(2200); await M.press(w, 'how the books fall'); { const made = () => [...M.root.children].filter(c => M.box(c).h > 200 && M.box(c).y > 120 && M.box(c).w < M.bw * 0.95); M.veil = made; await M.to('m3'); const got = made(); if (got.length) await M.making(got, ['building the bookshelf', 'lighting it like the film'], { ms: 3600 })(w); } M.tick(/^1:52/, 1); await w(5200);
         await M.press(w, [M.bw * 0.937, M.bh * 0.9414]); await M.to('m4'); await w(2200); await M.press(w, [M.bw * 0.928, M.bh * 0.8555]); retext(M.find('ok now i get it'), 'sent to marcus'); await w(1200); } }];
   const ALL = [...G, lap, lap.shadow, pad, pfl];
   let part = 0, alone = true, tok = 0, turned = -1e9, last = false;
@@ -614,7 +617,7 @@ const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.k
     await S.say(w, 'what should i wear then'); await w(300); { const find = S.making(r.T, ['checking the weather for saturday', 'reading imani\u2019s page', 'finding suits like the ones you saved'], { bare: true, ms: 3900, step: 0, up: 1200, after: 100 }), told = S.say(w, null, ['checking the weather', 'reading imani\u2019s page', 'finding suits']); await find(w); r.tag.forEach((e, i) => { bring(e, 300, 900); bring(r.sh[i], 0, 1200); }); await told; } await w(2800);
     await S.say(w, 'which one can i actually afford'); await w(300); await S.say(w, null, ['adding up the trip', 'checking your budget']); if (r.k) r.k.style.outlineColor = '#FFEF9E'; if (r.price) r.price.style.color = r._c; [0, 2].forEach(i => [r.T[i], r.tag[i], r.sh[i]].forEach(e => { if (e) { e.style.transition = 'opacity 900ms ' + EASE.soft; e.style.opacity = 0.42; } })); await w(1300); bring(r.pill, 0, 700); await w(1700);
     // only now does he see it on himself: north fits it to his photo, and the picture comes up where the suits hung
-    await S.press(w, 'try it on me'); await S.to('fit', { hold: [/^what size am i in that$/, /^a 40 jacket and a 32 waist/] });
+    await S.press(w, 'try it on me'); S.veil = () => [S.root.querySelector('[layer-name="you in kwasi paul"]'), named(S.root, 'looking at the jacket')]; await S.to('fit', { hold: [/^what size am i in that$/, /^a 40 jacket and a 32 waist/] });
     const you = [...S.root.querySelectorAll('[layer-name="you in kwasi paul"]')][0], look = named(S.root, 'looking at the jacket'); if (look) look.style.visibility = 'hidden'; if (you) await S.making(you, ['fitting it to your photo', 'matching the light'], { bare: true, ms: 3400, up: 1300 })(w);
     await w(2000); await S.say(w, 'what size am i in that'); await w(300); if (look) { look.style.visibility = ''; if (!asleep()) look.animate([{ opacity: 0, clipPath: 'inset(-8px 100% 100% -8px)' }, { opacity: 1, clipPath: 'inset(-8px -8px -8px -8px)' }], { duration: 1000, easing: EASE.water, fill: 'backwards' }); } await S.say(w, null, ['measuring the jacket']); await w(2200);
     await S.press(w, 'add to cart'); const b = S.find('add to cart'); if (b) { retext(b, 'in your cart'); lift(b.parentNode); } { const left = S.find('$63 left'); if (left) flash(rowOf(S, left)); } await w(2600);
@@ -644,7 +647,7 @@ const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.k
     arriveEl(h, 500, { ms: 900, ease: EASE.soft }); rows.forEach((e, i) => arriveEl(e, 700 + i * 90, { ms: 900, ease: EASE.soft })); return { L, rows, h }; };
   runner(o, async w => {
     await S.open('briefB'); await w(3800);
-    { await S.keepGoing(w, null, 2, 'briefD'); measure(false, true); const shoe = named(S.root, 'model \u00b7 slip-on'), sh = named(S.root, 'floor shadow \u00b7 the shoe'); await S.making([shoe], ['turning your drawing into a model', 'cleaning the mesh', 'lighting it'], { bare: true, ms: 4200, up: 1300 })(w); if (sh) arriveEl(sh, 0, { ms: 900 }); } await w(1700);
+    { S.veil = () => [named(S.root, 'model \u00b7 slip-on'), named(S.root, 'floor shadow \u00b7 the shoe')]; await S.keepGoing(w, null, 2, 'briefD'); measure(false, true); const shoe = named(S.root, 'model \u00b7 slip-on'), sh = named(S.root, 'floor shadow \u00b7 the shoe'); await S.making([shoe], ['turning your drawing into a model', 'cleaning the mesh', 'lighting it'], { bare: true, ms: 4200, up: 1300 })(w); if (sh) { sh.style.visibility = ''; arriveEl(sh, 0, { ms: 900 }); } } await w(1700);
     // the measures go on, and the lines draw themselves around the shoe
     await S.press(w, 'measures'); measure(true); await w(2700);
     // the insert is picked, and the panel turns to what the insert is made of
@@ -686,8 +689,8 @@ const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.k
   runner(o, async w => {
     if (!PG[0]._off) { PG.forEach(g => away(g)); await w(400); PH.forEach((p, i) => p.clear(keys[i])); S.clear('listing'); back(o.lap); back(o.lap.shadow, 0); S.onkey('listing'); back(cap, 200); await w(500); }
     await S.open('listing', { hold: [/^they're showing it saturday at 11/, /^saturday at 11/] }); await w(2600); await S.say(w, null, ['checking when it is open']); await w(1500); await S.say(w, null, false); await w(2000);
-    await S.keepGoing(w, [['cal', 'ask for saturday at 11'], ['star', 'star lincoln place'], ['chair', 'put our furniture in the room']], 2, 'room', { drop: [/^saturday at 11/], hold: [/^and my chair by the window$/, /^it fits there/, /^my paper lamp next to your chair$/, /^between the chair and the plant/] });
-    waitLamp(); await S.making(named(S.root, 'the room'), ['measuring the room', 'bringing your furniture in', 'matching the light'], { ms: 4200, up: 1300 })(w);
+    S.veil = () => { waitLamp(); return named(S.root, 'the room'); }; await S.keepGoing(w, [['cal', 'ask for saturday at 11'], ['star', 'star lincoln place'], ['chair', 'put our furniture in the room']], 2, 'room', { drop: [/^saturday at 11/], hold: [/^and my chair by the window$/, /^it fits there/, /^my paper lamp next to your chair$/, /^between the chair and the plant/] });
+    await S.making(named(S.root, 'the room'), ['measuring the room', 'bringing your furniture in', 'matching the light'], { ms: 4200, up: 1300 })(w);
     await w(1200); await S.say(w, 'and my chair by the window'); await w(300); await S.say(w, null, ['measuring the space']); await w(1500);
     await S.say(w, null, false); await w(700); placeLamp(); await w(3000); await S.say(w, null, ['checking what it blocks']); await w(3200);
     away(o.lap); away(o.lap.shadow); away(cap); await w(400); S.park();
@@ -765,11 +768,11 @@ const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.k
   o.films = ['usm', 'jordan'];
   const bg = (e, s) => e && [...e.querySelectorAll('*')].find(n => (n.getAttribute('style') || '').includes(s));
   // usm: the assembly plays in the viewer, under its own label, and the label's clock runs with it
-  const dressUsm = () => { const v = bg(S.root, '6WZ5V2'); if (!v) return; FILMS.mount('usm', v, { under: true, contain: true });
+  const dressUsm = d => { const v = bg(S.root, '6WZ5V2'); if (!v) return; FILMS.mount('usm', v, { under: true, contain: true, after: d });
     const t = S.find('0:05'); if (t) S.every(() => { t.textContent = '0:' + String(Math.floor(FILMS.time('usm'))).padStart(2, '0'); }, 250); };
   // jordan: the film plays in the card, and the board's own player follows it: the clock, the bar, the count and the side row
-  const dressJordan = () => {
-    const card = bg(S.root, '2YV5Y4'); if (!card) return; FILMS.mount('jordan', card, { under: true });
+  const dressJordan = d => {
+    const card = bg(S.root, '2YV5Y4'); if (!card) return; FILMS.mount('jordan', card, { under: true, after: d });
     const first = bg(S.root, '5GXC1A'), rail = first && first.parentNode; if (!rail) return;
     const sel = [...rail.children].find(c => c.style.outline), out = sel ? sel.style.outline : '5px solid #B5001F', off = sel ? sel.style.outlineOffset : '';
     const tpl = first.cloneNode(true); tpl.style.outline = 'none';
@@ -792,8 +795,8 @@ const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.k
   // on the kiosk a mood is tapped and it turns on, and the count on the button goes up with it
   const mood = (label, n) => { const row = S.find(label) && S.find(label).parentNode, like = S.find('open to flirt') && S.find('open to flirt').parentNode; if (!row || !like) return; row.style.transition = 'background-color 200ms, border-color 200ms'; ['backgroundColor', 'borderColor', 'border', 'boxShadow', 'outline'].forEach(k => { if (like.style[k]) row.style[k] = like.style[k]; }); const c = like.lastElementChild.cloneNode(true); row.appendChild(c); c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); retext(S.find(/^next . \d selected$/), 'next \u00b7 ' + n + ' selected'); };
   runner(o, async w => {
-    await S.open('usm'); dressUsm(); { const t0 = DK.t; await w(1600); while (FILMS.time('usm') < 9.2 && DK.t - t0 < 12000) await w(60); }
-    await trail(S, w, K, 'jordan'); dressJordan(); await w(11000);
+    S.ready = { usm: dressUsm, jordan: dressJordan }; await S.open('usm'); { const t0 = DK.t; await w(1600); while (FILMS.time('usm') < 7.8 && DK.t - t0 < 12000) await w(60); }
+    await trail(S, w, K, 'jordan'); await w(11000);
     await trail(S, w, K, 'feed'); await w(2000); await S.press(w, 'down to meet people'); mood('down to meet people', 3); await w(1600); await S.press(w, 'ready to turn up'); mood('ready to turn up', 4); await w(2600);
     await trail(S, w, K, 'usm'); await w(200);
   });
@@ -831,7 +834,7 @@ const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.k
 
 // 15 latent space: the room on the screen is the room in the film beside it, cut for cut
 { const o = slide(14), R = o.root, lap = laptopOf(o), S = live(lap.media, 1920, 1080); o.keys = ['parents', 'sampler', 'chefs']; o.S = S; o.cam = lap;
-  const inset = named(R, 'media · jordan brand'); R.appendChild(inset); Object.assign(inset.style, { left: '1491px', top: '706px' });
+  const inset = named(R, 'media · jordan brand'); R.appendChild(inset); Object.assign(inset.style, { left: '1491px', top: '711px' });
   const CREW = reel(o, inset, ['lat1', 'lat2', 'lat3']); floatUp(o, [inset], wide(R, 372), AMP.film); { const was = o.reset; o.reset = () => { if (was) was(); CREW.cut(0); }; }
   // the sampler plays pad 6: the playhead crosses its slice of the wave again and again, and the pad lights on each pass
   const playSampler = () => { const lbl = S.find(/^pad 6$/), wave = lbl && lbl.parentNode.parentNode; if (!wave) return;
@@ -940,7 +943,7 @@ function fit() {
   Object.assign(RAIN.style, { top: oy + 'px', height: 820 * s + 'px' }); RAIN.width = Math.ceil(W / s); RAIN.height = 820;
 }
 function setSky(o) {
-  if (o.sky !== skyNow) { const first = !skyNow; skyNow = o.sky; SKIES.turn(SKY, '', o.sky, first ? 0 : 3000, (top, ground) => { SKT.style.backgroundColor = top; SKB.style.backgroundColor = ground; }); }
+  if (o.sky !== skyNow) { const first = !skyNow; skyNow = o.sky; SKIES.turn(SKY, '', o.sky, first ? 0 : 2400, (top, ground) => { SKT.style.background = top; SKB.style.background = ground; }); }
   RAIN.style.opacity = o.rain ? 1 : 0; raining = !!o.rain;
 }
 // one clock for everything that floats, on every slide and inside every screen, so it all moves at one pace
@@ -1098,7 +1101,7 @@ WR.addEventListener('click', e => { if (MAP.open) { MAP.close(); return; } nav(e
 addEventListener('mousemove', flash2);
 addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); if (window.visualViewport) visualViewport.addEventListener('resize', fit); fit(); setTimeout(fit, 400);
 </script>
-<script>if (/[?&]review/.test(location.search)) document.write('<script src="review.js?v=1224e"><\/script>');</script>
+<script>if (/[?&]review/.test(location.search)) document.write('<script src="review.js?v=1224f"><\/script>');</script>
 <script>go(Math.max(0, (parseInt(location.hash.slice(1), 10) || 1) - 1));</script>
 </body>
 </html>

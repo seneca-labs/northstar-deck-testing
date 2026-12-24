@@ -3,7 +3,7 @@
 // the toolbar, the composer and the conversation hold still. What leaves recedes all the way out first, and only then
 // does what is new arrive, from depth: opacity and blur, never a slide and never a scale.
 const EASE = { camera: 'cubic-bezier(.4,0,.1,1)', settle: 'cubic-bezier(.2,0,0,1)', soft: 'cubic-bezier(.4,0,.6,1)', water: 'cubic-bezier(.3,0,.1,1)', tactile: 'cubic-bezier(.2,0,0,1)' };
-const T = { leave: 400, enter: 760, gap: 60, step: 44, sky: 3400, turn: 480, unfold: 420, focus: 320, camera: 760 };
+const T = { leave: 400, enter: 760, gap: 60, step: 44, sky: 2400, dawn: 1350, turn: 480, unfold: 420, focus: 320, camera: 760 };
 const BD = window.BD || {};
 const _tpl = document.createElement('template');
 const parseHTML = html => { _tpl.innerHTML = html; return document.importNode(_tpl.content.firstElementChild, true); };
@@ -35,7 +35,8 @@ const inStage = e => !!(e.closest && e.closest('.stage'));
 
 // ---- skies ----
 // one sky turns into the next the way the evening does. nothing dissolves: every color travels round the wheel to where it is going,
-// blue through violet and rose to orange, and it starts at the horizon and climbs. what is standing in front of it stays put
+// blue through violet and rose to orange. the new color wells up from deep behind the middle of the horizon and pushes the old one out to
+// the upper corners, which hold on to it longest. what is standing in front stays put, and catches the new light a beat later
 const SKIES = (() => {
   const N = 96, seen = new Map(), un = c => (c /= 255) <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4), re = c => Math.round(255 * Math.min(1, Math.max(0, c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)));
   const lab = ([R, G, B]) => { R = un(R); G = un(G); B = un(B); const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B), m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B), s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
@@ -53,17 +54,25 @@ const SKIES = (() => {
     let k = 0; P.forEach((p, i) => { if (low(p) > low(P[k])) k = i; }); const D = []; let d = mod(P[k][5] - P[k][4] + 180) - 180; if (!green(P[k][4]) && !green(P[k][5]) && green(mod(P[k][4] + d / 2))) d += d > 0 ? -360 : 360; D[k] = d;
     for (let i = k + 1; i < N; i++) D[i] = near(P[i][5] - P[i][4], D[i - 1]); for (let i = k - 1; i >= 0; i--) D[i] = near(P[i][5] - P[i][4], D[i + 1]);
     return P.map((p, i) => { const x = Math.min(1, Math.max(0, (low(p) - 0.02) / 0.03)); return { a: p[0], b: p[1], ca: p[2], cb: p[3], h: p[4], d: D[i], k: x * x * (3 - 2 * x) }; }); };
-  const paint = (g, img, R) => { for (let n = 0; n < N; n++) { const c = rgb(R[n]); for (let x = 0; x < 2; x++) { const i = (n * 2 + x) * 4; img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; img.data[i + 3] = 255; } } g.putImageData(img, 0, 0); };
+  // how far each place is from where the light comes up, on a small picture of the sky that is stretched over the whole of it. there is no edge
+  // to it anywhere, only a long soft swell
+  const COLS = 48, SOFT = 1.05, REACH = 2.1, FAR = Float32Array.from({ length: N * COLS }, (_, i) => Math.hypot(((i % COLS) / (COLS - 1) - 0.5) * 0.62, 1.1 - Math.floor(i / COLS) / (N - 1)) - 0.1);
   const layer = (host, cls, bg) => { const l = el('div', cls, host); l.style.backgroundImage = bg; return l; };
   // host holds the sky. each(top, ground) is told the two end colors as they go
-  const turn = (host, cls, bg, ms, each) => { const was = host._sky || {}; if (was.stop) was.stop(); const A = was.now || rows(was.bg), B = rows(bg), me = host._sky = { bg, now: null, stop: null }, ends = R => { if (each) each('rgb(' + rgb(R[0]) + ')', 'rgb(' + rgb(R[N - 1]) + ')'); };
+  const turn = (host, cls, bg, ms, each) => { const was = host._sky || {}; if (was.stop) was.stop(); const A = was.now ? was.now.map(a => [...a]) : rows(was.bg), B = rows(bg), me = host._sky = { bg, now: null, stop: null }, ends = R => { if (each) each('rgb(' + rgb(R[0]) + ')', 'rgb(' + rgb(R[N - 1]) + ')'); };
     const clear = l => [...host.children].forEach(c => { if (c !== l) c.remove(); });
     if (!ms || asleep() || !was.bg) { clear(layer(host, cls, bg)); if (B) ends(B); return; }
     if (!A || !B) { const l = layer(host, cls, bg); if (B) ends(B); l.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms * 0.6, easing: EASE.soft }).onfinish = () => { while (l.previousElementSibling) l.previousElementSibling.remove(); }; return; }
-    const W = ways(A.map(a => [...a]), B), c = document.createElement('canvas'), g = c.getContext('2d'), img = g.createImageData(2, N), R = A.map(a => [...a]), LEAD = 0.3; c.className = cls; c.width = 2; c.height = N; Object.assign(c.style, { position: 'absolute', inset: 0, width: '100%', height: '100%' }); me.now = R;
-    paint(g, img, R); host.appendChild(c); const t0 = DK.t;
-    const step = () => { const t = Math.min(1, (DK.t - t0) / ms); for (let n = 0; n < N; n++) { const x = Math.min(1, Math.max(0, t * (1 + LEAD) - LEAD * (1 - n / (N - 1)))), p = x * x * (3 - 2 * x), w = W[n], C = w.ca + (w.cb - w.ca) * p, h = (w.h + w.d * p) / H, to = c => w.a[c] + (w.b[c] - w.a[c]) * p; R[n][0] = to(0); R[n][1] = to(1) * (1 - w.k) + C * Math.cos(h) * w.k; R[n][2] = to(2) * (1 - w.k) + C * Math.sin(h) * w.k; }
-      paint(g, img, R); ends(R); if (t < 1) return; stop(); me.now = null; me.stop = null; const l = layer(host, cls, bg); if (asleep()) return clear(l); l.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 }).onfinish = () => { while (l.previousElementSibling) l.previousElementSibling.remove(); }; };
+    const W = ways(A.map(a => [...a]), B), c = document.createElement('canvas'), g = c.getContext('2d'), img = g.createImageData(COLS, N), R = A.map(a => [...a]), px = img.data; c.className = cls; c.width = COLS; c.height = N; Object.assign(c.style, { position: 'absolute', inset: 0, width: '100%', height: '100%' }); me.now = R;
+    const t0 = DK.t, q = [0, 0, 0];
+    // one row at one point of its way
+    const at = (w, p) => { const C = w.ca + (w.cb - w.ca) * p, h = (w.h + w.d * p) / H, k = w.k; q[0] = w.a[0] + (w.b[0] - w.a[0]) * p; q[1] = (w.a[1] + (w.b[1] - w.a[1]) * p) * (1 - k) + C * Math.cos(h) * k; q[2] = (w.a[2] + (w.b[2] - w.a[2]) * p) * (1 - k) + C * Math.sin(h) * k; return q; };
+    const draw = t => { const go = (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t)) * 0.55 + t * 0.45; for (let n = 0; n < N; n++) for (let x = 0; x < COLS / 2; x++) { const d = FAR[n * COLS + x], u = Math.min(1, Math.max(0, (go * REACH - d) / SOFT)), p = u * u * (3 - 2 * u), v = at(W[n], p);
+        v[0] += 0.05 * p * (1 - p) * Math.max(0, 1 - d); const l = rgb(v); if (x === COLS / 4) { R[n][0] = q[0]; R[n][1] = q[1]; R[n][2] = q[2]; }
+        for (const X of [x, COLS - 1 - x]) { const i = (n * COLS + X) * 4; px[i] = l[0]; px[i + 1] = l[1]; px[i + 2] = l[2]; px[i + 3] = 255; } }
+      g.putImageData(img, 0, 0); if (each) { const css = n => 'linear-gradient(90deg,' + [0, 6, 12, 18, 24, 29, 35, 41, 47].map(x => { const i = (n * COLS + x) * 4; return 'rgb(' + px[i] + ',' + px[i + 1] + ',' + px[i + 2] + ')'; }) + ')'; each(css(0), css(N - 1)); } };
+    draw(0); host.appendChild(c);
+    const step = () => { const t = Math.min(1, (DK.t - t0) / ms); draw(t); if (t < 1) return; stop(); me.now = null; me.stop = null; const l = layer(host, cls, bg); ends(B); if (asleep()) return clear(l); l.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 }).onfinish = () => { while (l.previousElementSibling) l.previousElementSibling.remove(); }; };
     const stop = repeat(LITE ? 32 : 16, step); me.stop = stop; };
   return { turn, rows };
 })();
@@ -87,11 +96,11 @@ const FILMS = (() => {
     const up = () => { if (s.on || s.held) v.style.opacity = 1; }; v.addEventListener('playing', () => { if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(up); else setTimeout(up, 60); }); v.addEventListener('timeupdate', () => { if (v.currentTime > 0.08) up(); });
     v.addEventListener('error', () => { if (s.v !== v || !v.error || (s.bad = (s.bad || 0) + 1) > 4) return; s.f.plain = !s.f.plain; const on = s.on; shut(s); if (on) play(s); }); return v; };
   const roll = v => { const p = v.play(); if (p && p.catch) p.catch(() => {}); };
-  function play(s) { s.on = true; s.held = false; if (STILL) return; if (!s.f.url && !s.f.plain) { load(s.f.name, true); return; } const v = s.v || make(s); if (!v.src) v.src = from(s.f); v.loop = !s.f.once; if (!DK.hold && !document.hidden) roll(v); }
+  function play(s) { s.on = true; s.held = false; if (STILL) return; if (!s.f.url) load(s.f.name, true); const v = s.v || make(s); if (!v.src) v.src = from(s.f); v.loop = !s.f.once; if (!DK.hold && !document.hidden) roll(v); }
   // a film that is put away closes its player, and the next time it opens a new one. a player asked to go back and start over is the one
   // thing browsers disagree on, and this way there is never anything to go back in. what stays on the page is its first frame
   const shut = s => { const v = s.v; s.on = s.held = false; if (!v) return; s.v = null; v.pause(); v.removeAttribute('src'); v.load(); v.remove(); }, rest = shut;
-  const up = s => { if (!s.c.isConnected || s.c.closest('.meas')) return false; const sl = s.c.closest('.slide'), o = API.here && API.here(); if (sl && (!o || sl !== o.el) && sl !== API.coming) return false; return getComputedStyle(s.c).visibility !== 'hidden'; };
+  const up = s => { if (DK.t < s.at || !s.c.isConnected || s.c.closest('.meas')) return false; const sl = s.c.closest('.slide'), o = API.here && API.here(); if (sl && (!o || sl !== o.el) && sl !== API.coming) return false; return getComputedStyle(s.c).visibility !== 'hidden'; };
   // a film runs while a picture showing it is on the slide being looked at
   const sync = () => { if (DK.hold) return; all.forEach(f => { f.spots.forEach(s => { if (!s.c.isConnected) { if (++s.gone > 8) { shut(s); f.spots.delete(s); } return; } s.gone = 0; const want = f.manual ? f.want && up(s) : up(s);
       if (want && !s.on && !s.held) { s.seen = DK.t; play(s); } else if (!want && (s.on || s.held)) rest(s);
@@ -99,7 +108,7 @@ const FILMS = (() => {
         // one that says it is playing and isn't moving is opened again
         if (t !== s.was || v.ended || !v.src) { s.was = t; s.seen = DK.t; } else if (DK.t - s.seen > 1800) { s.seen = DK.t; shut(s); play(s); } } }); }); };
   const mount = (name, node, o) => { o = o || {}; const f = get(name), c = document.createElement('div'); c.className = 'film'; c.style.backgroundImage = 'url(vid/' + name + '.webp?v=' + VER + ')'; if (o.contain) { c.style.backgroundSize = 'contain'; c.style.backgroundRepeat = 'no-repeat'; c.style.backgroundColor = '#000'; } if (o.under) node.insertBefore(c, node.firstChild); else node.appendChild(c);
-    const s = { f, c, v: null, on: false, held: false, gone: 0, contain: !!o.contain }; f.spots.add(s); load(name); return { f, c, s, name }; };
+    const s = { f, c, v: null, on: false, held: false, gone: 0, contain: !!o.contain, at: DK.t + (o.after || 0) }; f.spots.add(s); load(name); return { f, c, s, name }; };
   const one = n => { const f = all.get(n); if (!f) return null; for (const s of f.spots) if (s.v && s.c.isConnected && (s.on || s.held)) return s.v; return null; };
   // if a browser holds a film back until someone touches the page, the next press starts it
   ['pointerdown', 'touchend', 'keydown', 'click'].forEach(k => addEventListener(k, () => { if (!DK.hold) all.forEach(f => f.spots.forEach(s => { if (s.on && s.v && s.v.paused && !s.v.ended) roll(s.v); })); }, { capture: true, passive: true }));
@@ -127,7 +136,7 @@ function arriveEl(y, delay, o) {
 }
 function recedeEl(x, then, o) {
   if (!x || x.nodeType !== 1 || asleep()) { if (then) then(); return null; }
-  o = o || {};
+  o = o || {}; if (x.classList.contains('dim')) x.classList.add('gone');
   const cs = getComputedStyle(x), base = cs.filter === 'none' ? '' : cs.filter + ' ';
   const lite = o.plain || inStage(x), a = x.animate(lite ? [{ opacity: cs.opacity }, { opacity: 0 }] : [{ opacity: cs.opacity, filter: base + 'blur(0px)' }, { opacity: 0, filter: base + 'blur(' + (o.blur != null ? o.blur : 6) * _unit(x) + 'px)' }], { duration: o.ms || T.leave, easing: o.ease || EASE.soft, fill: 'forwards' });
   if (then) a.onfinish = then;
@@ -286,18 +295,20 @@ function stage(scr, bw, bh, touch) {
   S.set = (key, arriving, opt) => {
     opt = opt || {}; S.gen++; stopTicks(); S.parked = false; host.textContent = ''; over.textContent = '';
     const N = prepare(key), from = S.heldFrom; S.heldFrom = null;
-    const G = S.gliding; S.gliding = false; if (from != null && from !== N.bg) { skyTo(from, true); skyTo(N.bg, false, G ? 1900 : T.sky); } else skyTo(N.bg, true);
+    const G = S.gliding; S.gliding = false; if (from != null && from !== N.bg) { skyTo(from, true); skyTo(N.bg, false, G ? 1600 : T.sky); } else skyTo(N.bg, true);
     host.appendChild(N.root); S.root = N.root; S.key = key; S.R = N.R; S.queue = []; if (S.onkey) S.onkey(key);
     if (opt.hold && S.R.thread) S.queue = holdRows(S.R.thread, opt.hold);
     float();
-    if (arriving) { const still = from != null ? new Set([S.R.ring, S.R.globe]) : new Set(); let i = 0; [...S.root.children].forEach(c => { if (!still.has(c)) arriveEl(c, (G ? 80 : 640) + Math.min(i++, 10) * (G ? 24 : 40), { ms: G ? 480 : 950, ease: G ? EASE.settle : EASE.soft }); }); }
+const calm = from == null || from === N.bg; if (S.ready && S.ready[key]) S.ready[key](!arriving ? 0 : calm ? (G ? 80 : 640) : G ? 900 : T.dawn);
+    // it comes up once the color it belongs to is there. on the same color there is nothing to wait for but the words beside it
+    if (arriving) { const still = from != null ? new Set([S.R.ring, S.R.globe]) : new Set(), dawn = from != null && from !== N.bg, wait = dawn ? (G ? 900 : T.dawn) : G ? 80 : 640, ms = G ? (dawn ? 800 : 480) : 950; S.up = DK.t + wait + ms * 0.7; let i = 0; [...S.root.children].forEach(c => { if (!still.has(c)) arriveEl(c, wait + Math.min(i++, 10) * (G ? 24 : 40), { ms, ease: G && !dawn ? EASE.settle : EASE.soft }); }); }
     return S;
   };
   // an empty room in a colorway: the sky and nothing on it yet
   S.clear = key => { S.gen++; stopTicks(); host.textContent = ''; over.textContent = ''; S.root = null; S.key = null; S.R = null; S.queue = []; S.parked = false; if (key) skyTo(parseBoard(key).style.backgroundImage, true); return S; };
   // the screen's contents recede while the slide around them changes. the ring and the globe stay
   S.park = () => { if (!S.root) return; S.gen++; stopTicks(); S.parked = true; const keep = new Set([S.R.ring, S.R.globe].filter(Boolean)); [...S.root.children].forEach(c => { if (!keep.has(c)) recedeEl(c, null, { ms: 320 }); }); [...over.children].forEach(c => recedeEl(c, null, { ms: 300 })); st.querySelectorAll('.ripple').forEach(r => r.remove()); };
-  S.open = async (key, opt) => { if (!S.root || S.parked) S.set(key, true, opt); else if (S.key !== key) await S.to(key, opt); else if (opt && opt.hold && S.R.thread && !S.queue.length) S.queue = holdRows(S.R.thread, opt.hold); return S; };
+  S.open = async (key, opt) => { if (!S.root || S.parked) { S.set(key, true, opt); if (!asleep() && S.up > DK.t + 640) await sleep(S.up - DK.t - 640); } else if (S.key !== key) await S.to(key, opt); else if (opt && opt.hold && S.R.thread && !S.queue.length) S.queue = holdRows(S.R.thread, opt.hold); return S; };
 
   // ---- turning one board into another ----
   let dusk = false;
@@ -325,10 +336,10 @@ function stage(scr, bw, bh, touch) {
     if (key === S.key) return S;
     const gen = ++S.gen; stopTicks(); if (S.onkey) S.onkey(key);
     const N = prepare(key), A = S.R, B = N.R, same = !opt.space;
-    const turning = !asleep() && N.bg !== S.bg && !!SKIES.rows(N.bg); skyTo(N.bg);
+    const turning = !asleep() && N.bg !== S.bg; if (turning) after(240, () => { if (gen === S.gen) skyTo(N.bg); }); else skyTo(N.bg);
     const pairs = [], top = (e, r) => e && e.parentNode === r;
     ['ring', 'globe', 'name', 'clock', 'composer', 'handle', 'bar', 'chat', 'nav', 'tools'].forEach(r => { if (top(A[r], S.root) && top(B[r], N.root)) pairs.push([A[r], B[r], r]); });
-    const talk = same && top(A.thread, S.root) && top(B.thread, N.root);
+    const talk = same && !turning && top(A.thread, S.root) && top(B.thread, N.root);
     if (talk) pairs.push([A.thread, B.thread, 'thread']);
     { const a = [...S.root.children].find(c => c._fig), b = [...N.root.children].find(c => c._fig); if (a && b && touch) pairs.push([a, b, 'same']); }
     const usedA = new Set(pairs.map(p => p[0])), usedB = new Set(pairs.map(p => p[1])), bySig = new Map();
@@ -359,6 +370,8 @@ function stage(scr, bw, bh, touch) {
     };
     for (let i = pairs.length - 1; i >= 0; i--) if (!stays(pairs[i])) { usedA.delete(pairs[i][0]); usedB.delete(pairs[i][1]); pairs.splice(i, 1); }
     if (navHeld && B.tools && !usedB.has(B.tools) && B.tools.parentNode === N.root && (off.x || off.y)) { const b = bx(B.tools); Object.assign(B.tools.style, { left: (b.x + off.x) + 'px', top: (b.y + off.y) + 'px', right: 'auto', bottom: 'auto' }); }
+    // when the color changes nothing of the old one stays on: only north's ring and the globe are the same on every sky
+    if (turning) for (let i = pairs.length - 1; i >= 0; i--) if (!/^(ring|globe)$/.test(pairs[i][2])) { usedA.delete(pairs[i][0]); usedB.delete(pairs[i][1]); pairs.splice(i, 1); }
     const leaving = [...S.root.children].filter(x => !usedA.has(x)), fresh = [...N.root.children].filter(y => !usedB.has(y));
     // first, everything that is going leaves, completely
     const plans = [], fades = [];
@@ -367,7 +380,7 @@ function stage(scr, bw, bh, touch) {
     [...over.children].forEach(c => recedeEl(c, () => c.remove(), { ms: T.leave }));
     leaving.forEach(x => recedeEl(x));
     if (leaving.length || fades.length) await sleep(T.leave + T.gap);
-    if (turning) await sleep(260);
+    if (turning) await sleep(240 + T.dawn - T.leave - T.gap);
     if (gen !== S.gen) return S;
     dusk = turning; const up = turning ? 1000 : 560;
     // then the screen is the next one: what holds takes its new look, what is new arrives
@@ -403,9 +416,11 @@ function stage(scr, bw, bh, touch) {
     const R = roles(S.root); if (talk) R.thread = A.thread; else if (R.thread) markRows(R.thread);
     S.R = R;
     if (!talk && opt.hold && R.thread) S.queue = holdRows(R.thread, opt.hold);
-    fresh.forEach((y, i) => arriveEl(y, Math.min(i, 9) * T.step, { ms: turning ? 1200 : T.enter, ease: EASE.soft }));
-    float();
-    if (fresh.length && !asleep()) await sleep(opt.quick ? 200 : turning ? 1200 : 520);
+    // what north is about to make isn't there yet, so it never shows and then goes away again
+    if (S.veil) { [].concat(S.veil()).filter(Boolean).forEach(e => { e.style.visibility = 'hidden'; }); S.veil = null; }
+    fresh.forEach((y, i) => arriveEl(y, Math.min(i, 9) * T.step, { ms: turning ? 1000 : T.enter, ease: EASE.soft }));
+    float(); if (S.ready && S.ready[key]) S.ready[key](0);
+    if (fresh.length && !asleep()) await sleep(opt.quick ? 200 : turning ? 1000 : 520);
     return S;
   };
 
