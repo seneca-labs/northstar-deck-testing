@@ -478,6 +478,22 @@ const calm = from == null || from === N.bg; if (S.ready && S.ready[key]) S.ready
     r.style.outlineColor = oc0;
     await S.to(key, Object.assign({ space: true }, opt));
   };
+  // the globe opens a drawer down the left side, with the moments he has been in. it is there, and then it isn't: nothing slides.
+  // rows are [board, what it is, the space it's in]
+  S.drawer = async (w, who, rows, from, pick, key, opt) => {
+    const g = S.R && S.R.globe; if (!g || asleep()) { await S.to(key, Object.assign({ space: true }, opt)); return; }
+    tap(S.center(g), g); await w(240);
+    const b = box(g), tool = toolRGB().join(','), F = 'font-family:Inter, system-ui, sans-serif;', T2 = (t, z, wt, o) => '<div style="' + F + 'color:#fff;font-size:' + z + 'px;font-weight:' + wt + ';line-height:' + Math.round(z * 1.35) + 'px;opacity:' + (o || 1) + ';white-space:nowrap">' + t + '</div>';
+    const ic = { models: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/>', memory: '<path d="M12 19.500 5 12.600a4.300 4.300 0 0 1 6.100-6.100l.9.9.9-.9a4.300 4.300 0 0 1 6.100 6.100z"/>', settings: '<path d="M4 6.500h16M4 12h16M4 17.500h16"/>' };
+    const row = (x, i) => '<div class="drow" style="align-items:center;border-radius:24px;box-sizing:border-box;display:flex;gap:16px;height:78px;padding:0 14px;background-color:#FFFFFF00;transition:background-color 320ms ' + EASE.soft + '"><div style="' + (x[3] || thumbOf(x[0])) + ';border-radius:15px;flex-shrink:0;height:54px;width:54px"></div><div>' + T2(x[1], 17, 600) + T2(x[2], 14, 500, 0.74) + '</div></div>';
+    const d = parseHTML('<div style="background-color:rgba(' + tool + ',.95);border-radius:0 40px 40px 0;box-sizing:border-box;height:' + S.bh + 'px;left:0;position:absolute;top:0;width:500px"><div style="left:' + (b.x + 42) + 'px;position:absolute;top:' + (b.y + b.h / 2 - 12) + 'px">' + T2(who, 18, 600) + '</div><div style="left:64px;position:absolute;right:26px;top:166px">' + rows.map(row).join('') + '</div><div style="bottom:46px;left:78px;position:absolute;right:40px;display:flex;flex-direction:column;gap:22px">' + Object.keys(ic).map(k => '<div style="align-items:center;display:flex;gap:16px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:.86">' + ic[k] + '</svg>' + T2(k, 16, 600, 0.86) + '</div>').join('') + '</div></div>');
+    const g2 = g.cloneNode(true); Object.assign(g2.style, { left: b.x + 'px', top: b.y + 'px', opacity: 1, visibility: '' }); d.appendChild(g2); over.appendChild(d);
+    focus(new Set([S.R.ring].filter(Boolean))); const R = [...d.querySelectorAll('.drow')], lit = e => R.forEach(x => { x.style.backgroundColor = x === e ? '#FFFFFF2B' : '#FFFFFF00'; });
+    arriveEl(d, 0, { ms: 520, ease: EASE.soft, plain: true }); R.forEach((e, i) => arriveEl(e, 160 + i * 55, { ms: 620, ease: EASE.soft, plain: true })); if (from >= 0) lit(R[from]);
+    await w(1300); lit(R[pick]); await w(520); tap(S.center(R[pick])); await w(320);
+    d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T.leave, easing: EASE.soft, fill: 'forwards' }).onfinish = () => d.remove();
+    await S.to(key, Object.assign({ space: true }, opt));
+  };
   // keep going: the forward chevron is pressed and its pop-up unfolds from it, the one drawn on the what's next board,
   // in this screen's own tool colour. the picked row is what the screen turns into
   const ICON = { cal: 'M5 6.5H19V19.5H5V6.5ZM5 10.5H19M9 4V8M15 4V8', star: 'M12 4.5L14.3 9.3L19.5 10L15.7 13.6L16.6 18.8L12 16.3L7.4 18.8L8.3 13.6L4.5 10L9.7 9.3L12 4.5Z', chair: 'M6.5 10.5V8C6.5 6.9 7.4 6 8.5 6H15.5C16.6 6 17.5 6.9 17.5 8V10.5M4 13C4 11.9 4.9 11 6 11C7.1 11 8 11.9 8 13V14.5H16V13C16 11.9 16.9 11 18 11C19.1 11 20 11.9 20 13V17.5H4V13ZM6.5 17.5V20', send: 'M5 12H19M13 6L19 12L13 18', sheet: 'M4.5 5.5H19.5V18.5H4.5V5.5ZM4.5 10H19.5M4.5 14.2H19.5M10 5.5V18.5', talk: 'M5 5.5H19C20.1 5.5 21 6.4 21 7.5V15C21 16.1 20.1 17 19 17H12L7.5 20.5V17H5C3.9 17 3 16.1 3 15V7.5C3 6.4 3.9 5.5 5 5.5Z' };

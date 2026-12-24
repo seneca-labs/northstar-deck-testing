@@ -96,9 +96,9 @@
 </style>
 </head>
 <body>
-<script src="slides-data.js?v=1224f"></script>
-<script src="boards-data.js?v=1224f"></script>
-<script src="body-data.js?v=1224f"></script>
+<script src="slides-data.js?v=1224h"></script>
+<script src="boards-data.js?v=1224h"></script>
+<script src="body-data.js?v=1224h"></script>
 <div id="wrap"><div id="skyT"></div><div id="skyB"></div><div id="sky"></div><canvas id="rain"></canvas><div id="fit"></div></div>
 <div id="count"></div>
 <div id="rev"><button id="recb" title="record a voice note for this slide (r)"><span class="dot"></span><span id="recl">voice note</span></button><span class="where" id="revw"></span><span class="said" id="revs"></span><input id="revt" placeholder="or type a note, enter to save"><button id="revc" style="display:none">copy notes</button></div>
@@ -108,10 +108,10 @@ const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cl
 const box = (e, x, y, w, h, r) => { Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); if (r != null) e.style.borderRadius = typeof r === 'number' ? r + 'px' : r; return e; };
 const HOSTED = /github\.io$/.test(location.hostname) || /[?&]hosted/.test(location.search);
 const STILL = /[?&]still/.test(location.search);
-const VER = '1224g';
+const VER = '1224h';
 const slides = [];
 </script>
-<script src="engine.js?v=1224f"></script>
+<script src="engine.js?v=1224h"></script>
 <script>
 // ---- the slides are the final deck's own code. each helper below finds a piece of a slide by its layer name ----
 const kit = i => parseHTML(SD[i].html);
@@ -182,6 +182,13 @@ const putFilm = (e, name) => { if (!e) return; e.style.isolation = 'isolate'; if
 window.dressBoard = (key, root) => {
   // north's lines break about three words sooner, so they read down the panel
   root.querySelectorAll('div').forEach(e => { const m = e.style.maxWidth, bg = e.style.backgroundColor; if (m === '340px' && /233, 233, 235/.test(bg)) e.style.maxWidth = '256px'; else if (m === '300px' && /233, 233, 235/.test(bg)) e.style.maxWidth = '246px'; else if (!e.children.length && e.style.fontSize === '16px' && e.style.lineHeight === '23px' && e.textContent.length > 24 && !e.style.maxWidth) e.style.maxWidth = '318px'; });
+  // on home the bench press is the drawing too. on the moments slide, home holds the three moments that slide goes into, each one the real
+  // thing, small, over its own shadow
+  if (key === 'home') { const c = named(root, 'body'), ph = c && pics(c)[0]; if (ph) { figure(ph, 'chest'); ph._fig = false; ph.querySelectorAll('div').forEach(e => { e.style.display = 'none'; }); ph._lift(0.12); } }
+  if (key === 'homeM') { const card = (n, title, foot, cue) => { const c = named(root, n); if (!c) return null; const t = [...c.querySelectorAll('div')].filter(e => !e.children.length && e.textContent.trim() && !e.closest('[layer-name="stage"]')); t[0].textContent = title; t[t.length - 1].textContent = foot; if (cue && t.length > 2) t[1].textContent = cue; return named(c, 'stage'); };
+    const mini = (st, k, name, W, H, wide) => { if (!st) return; const from = named(parseBoard(k), name); if (!from) return; const sw = _px(st.style.width), sh = _px(st.style.height), q = wide / W, h = H * q, top = (sh - h - 15) / 2; st.textContent = ''; const m = from.cloneNode(true); Object.assign(m.style, { position: 'absolute', left: (sw - wide) / 2 + 'px', top: top + 'px', transformOrigin: '0 0', transform: 'scale(' + q + ')' });
+      const f = document.createElement('div'); Object.assign(f.style, { position: 'absolute', left: (sw - wide * 0.92) / 2 + 'px', top: top + h + 10 + 'px', width: wide * 0.92 + 'px', height: '5px', borderRadius: '50%', backgroundColor: '#3A273059', filter: 'blur(3px)' }); st.append(f, m); };
+    mini(card('work', 'the golden hour beat', 'music', 'the keys come in later'), 'music', 'window \u00b7 golden hour beat', 856, 869, 122); mini(card('kitchen', 'what to wear saturday', 'imani\u2019s wedding'), 'clothes', 'the clothes, kwasi paul', 390, 550, 76); mini(card('body', 'the cardinal outside', 'birds'), 'bird', 'out the window, live', 1044, 669, 104); }
   if (key === 'home0') { [...root.children].forEach(c => { const n = c.getAttribute('layer-name') || ''; if (!/^(north|composer|name|globe)/.test(n)) c.remove(); }); const c = named(root, 'composer'), t = c && [...c.querySelectorAll('div')].find(d => d.textContent.trim() === 'find a space, or ask north' && !d.children.length); if (t) t.textContent = "what's on your mind"; }
   // on the night colorway a shadow is dark
   if (NIGHT.has(key)) root.querySelectorAll('div').forEach(e => { if (/^blur\(/.test(e.style.filter) && !e.children.length && !e.style.backgroundImage && e.style.backgroundColor) e.style.backgroundColor = '#00000080'; });
@@ -533,6 +540,10 @@ const RING = { home: ['home', '7 things today'], music: ['the golden hour beat',
   usm: ['the haller, assembled', 'usm, now'], jordan: ['the pitch film', 'air jordan, after'], feed: ['the feed', 'gilead, tonight'] };
 const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.key); return S.ringTo(w, rest.map(k => [RING[k][0], RING[k][1], k]), rest.indexOf(to), to, opt); };
 
+// home is empty until he swipes up, and then what he has been doing comes up into it, row by row
+async function swipeUp(L, w, key) { const up = el('div', 'ripple', L.el); Object.assign(up.style, { left: '960px', top: '820px', borderColor: '#fff', backgroundColor: '#FFFFFF59' }); up.animate([{ translate: '0 0', opacity: 0, scale: 0.6 }, { translate: '0 -40px', opacity: 1, scale: 0.8, offset: 0.2 }, { translate: '0 -360px', opacity: 0, scale: 0.7 }], { duration: 1000, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'both' }).onfinish = () => up.remove(); await w(260);
+  await L.to(key, { space: true, quick: true }); const W = [...L.root.children].filter(c => _px(c.style.top) > 100 && L.box(c).h > 200); if (asleep()) return; W.forEach(c => { c.getAnimations().forEach(a => { if (!a.animationName) a.cancel(); }); const row = Math.round((L.box(c).y - 175) / 290); c.animate([{ translate: '0 ' + (110 + row * 26) + 'px', opacity: 0 }, { translate: '0 0', opacity: +getComputedStyle(c).opacity }], { duration: 1300, delay: row * 130, easing: 'cubic-bezier(.22,.7,.2,1)', fill: 'backwards' }); }); }
+
 // 9 slide 5: the way in. what you use, what north reads, what you spend time on, then home, and three moments opened from the drawer.
 // it is one film in the laptop, drawn with the product's own screens, and the whole slide is at dusk
 { const o = slide(8), R = o.root, lap = laptopOf(o), m = lap.media, DUSK = 'linear-gradient(in oklab 180deg, #1E1F2E 0%, #26273D 9%, #33334F 18%, #45405F 27%, #5B4C6B 34%, #735A75 40%, #8D6B7D 45%, #A67F84 49%, #B9958E 53%, #BFA396 57%, #B5A5A1 61%, #A4A1A8 65%, #959CAC 69%, #8E97AA 74%, #8A94A6 80%, #8A94A6 100%)';
@@ -545,8 +556,8 @@ const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.k
 }
 
 // 10 slide 5.1: moments. the beat, what to wear, and the bird at the window
-{ const o = productSlide(9); const S = o.S, K = ['music', 'clothes', 'bird']; o.keys = ['music', 'clothes', 'fit', 'bird'];
-  caption(o, { music: 'BS-RoFormer splits the recording + Gemini Embedding 2 finds the drums + Claude Sonnet 5.5 arranges it', clothes: 'Gemini Embedding 2 finds suits like the ones he saved + Claude Sonnet 5.5 checks his budget', fit: 'GPT Image 2.5 puts the suit on his photo + Claude Sonnet 5.5 works out his size', bird: 'GPT-Live-1.2 watches & talks + Perch 2.0 names the bird from its song' });
+{ const o = productSlide(9); const S = o.S, K = ['music', 'clothes', 'bird']; o.keys = ['home0', 'homeM', 'music', 'clothes', 'fit', 'bird'];
+  caption(o, { home0: 'BGE-M3 embeddings remember every moment + Claude Sonnet 5.5 names it', homeM: 'BGE-M3 embeddings remember every moment + Claude Sonnet 5.5 names it', music: 'BS-RoFormer splits the recording + Gemini Embedding 2 finds the drums + Claude Sonnet 5.5 arranges it', clothes: 'Gemini Embedding 2 finds suits like the ones he saved + Claude Sonnet 5.5 checks his budget', fit: 'GPT Image 2.5 puts the suit on his photo + Claude Sonnet 5.5 works out his size', bird: 'GPT-Live-1.2 watches & talks + Perch 2.0 names the bird from its song' });
   const BEAT = { hold: [/^keys come in later$/, /^keys come in at bar 17/, /^play it from bar 17$/, /^playing from 17/] };
   const all = n => [...S.root.querySelectorAll('[layer-name="' + n + '"]')];
   // the beat before it plays: no keys yet, and the playhead waits at the first bar
@@ -582,11 +593,15 @@ const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.k
         if (upTo > 0.5) { g.fillStyle = 'rgba(255,255,255,' + Math.min(1, (upTo - 0.5) * 3) + ')'; g.font = '600 14px Inter, system-ui, sans-serif'; g.fillText(says, x0 + (says === 'cheer' ? 16 : -2), H - 20); g.font = '500 12px Inter, system-ui, sans-serif'; } }
       g.restore(); g.fillStyle = '#FFFFFF'; g.fillRect(X, TOP - 6, 2, BASE - TOP + 12); }; drawIt(); S.every(drawIt, 33); if (!asleep()) arriveEl(box2, 200, { ms: 800, ease: EASE.soft }); };
   runner(o, async w => {
-    await S.open('music', BEAT); S.queue = S.queue.slice(0, 2); cue(); await w(2200);
+    let r = null; S.ready = { music: cue, clothes: () => { r = unpicked(); } };
+    const PIC = n => 'background:url(pics/market/' + n + '.webp) 62% 45% / 210% auto no-repeat', DAY = [['music', 'the golden hour beat', 'music', PIC(3)], ['clothes', 'what to wear saturday', 'imani\u2019s wedding', PIC(6)], ['bird', 'the cardinal outside', 'birds'], ['piano', 'gymnop\u00e9die no. 1', 'piano', PIC(5)], ['d1', 'dinner from your fridge', 'kitchen'], ['m3', 'how the books fall', 'movie night', PIC(1)]];
+    await S.open('home0'); await w(1300); await swipeUp(S, w, 'homeM'); await w(1900);
+    { const c = named(S.root, 'work'); await S.press(w, [S.box(c).x + 150, S.box(c).y + 130]); if (!asleep()) c.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.12)' }], { duration: 300, fill: 'forwards' }); } await w(350);
+    await S.to('music', Object.assign({ space: true }, BEAT)); S.queue = S.queue.slice(0, 2); await w(700);
     await S.say(w, 'keys come in later'); await w(300); await S.say(w, null, ['listening to the melody', 'placing the keys']); keysIn(); await w(1500);
     // it goes straight on from there, playing
-    playBeat(); await w(8600);
-    await trail(S, w, K, 'clothes', { hold: [/^what should i wear then$/, /^something you can dance in/, /^which one can i actually afford$/, /^kwasi paul\. it.s on sale/] }); const r = unpicked(); await w(900);
+    playBeat(); await w(2800);
+    await S.drawer(w, 'calvary', DAY, 0, 1, 'clothes', { hold: [/^what should i wear then$/, /^something you can dance in/, /^which one can i actually afford$/, /^kwasi paul\. it.s on sale/] }); await w(900);
     await S.say(w, 'what should i wear then'); await w(300); { const find = S.making(r.T, ['checking the weather for saturday', 'reading imani\u2019s page', 'finding suits like the ones you saved'], { bare: true, ms: 3900, step: 0, up: 1200, after: 100 }), told = S.say(w, null, ['checking the weather', 'reading imani\u2019s page', 'finding suits']); await find(w); r.tag.forEach((e, i) => { bring(e, 300, 900); bring(r.sh[i], 0, 1200); }); await told; } await w(2800);
     await S.say(w, 'which one can i actually afford'); await w(300); await S.say(w, null, ['adding up the trip', 'checking your budget']); if (r.k) r.k.style.outlineColor = '#FFEF9E'; if (r.price) r.price.style.color = r._c; [0, 2].forEach(i => [r.T[i], r.tag[i], r.sh[i]].forEach(e => { if (e) { e.style.transition = 'opacity 900ms ' + EASE.soft; e.style.opacity = 0.42; } })); await w(1300); bring(r.pill, 0, 700); await w(1700);
     // only now does he see it on himself: north fits it to his photo, and the picture comes up where the suits hung
@@ -594,11 +609,11 @@ const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.k
     const you = [...S.root.querySelectorAll('[layer-name="you in kwasi paul"]')][0], look = named(S.root, 'looking at the jacket'); if (look) look.style.visibility = 'hidden'; if (you) await S.making(you, ['fitting it to your photo', 'matching the light'], { bare: true, ms: 3400, up: 1300 })(w);
     await w(2000); await S.say(w, 'what size am i in that'); await w(300); if (look) { look.style.visibility = ''; if (!asleep()) look.animate([{ opacity: 0, clipPath: 'inset(-8px 100% 100% -8px)' }, { opacity: 1, clipPath: 'inset(-8px -8px -8px -8px)' }], { duration: 1000, easing: EASE.water, fill: 'backwards' }); } await S.say(w, null, ['measuring the jacket']); await w(2200);
     await S.press(w, 'add to cart'); const b = S.find('add to cart'); if (b) { retext(b, 'in your cart'); lift(b.parentNode); } { const left = S.find('$63 left'); if (left) flash(rowOf(S, left)); } await w(2600);
-    await trail(S, w, ['music', 'bird'], 'bird', { hold: [/^what.s he saying$/, /^that this block is taken/, /^does he have a girl$/, /^save him for me$/, /^saved, with his song/] });
+    await S.drawer(w, 'calvary', DAY, 1, 2, 'bird', { hold: [/^what.s he saying$/, /^that this block is taken/, /^does he have a girl$/, /^save him for me$/, /^saved, with his song/] });
     S.tick('0:42', 1); listen(); await w(4200);
     await S.say(w, 'what\u2019s he saying'); await w(300); await S.say(w, null, ['listening', 'matching his song']); await w(6400);
     S.queue = S.queue.slice(-2); await S.say(w, 'save him for me'); await w(300); await S.say(w, null, ['saving his song']); flash(named(S.root, 'cardinal')); await w(3000);
-    await trail(S, w, ['music', 'clothes'], 'music', BEAT); cue(); await w(600);
+    await S.drawer(w, 'calvary', [['home0', 'home', 'everything you\u2019re doing', 'background-image:' + parseBoard('home0').style.backgroundImage.replace(/^url\([^)]*\),\s*/, '')], ...DAY.slice(0, 5)], 3, 0, 'home0'); await w(300);
   });
 }
 
@@ -728,9 +743,7 @@ const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.k
     const ORDER = [0, 3, 1, 2, 4, 5]; for (let i = 0; ; i++) { await w(500); await hunt(w, FIND[i % FIND.length]); for (let k = 0; k < 3; k++) { const e = exact(WIN[ORDER[(i * 3 + k) % ORDER.length]][0]), b = rect(e), top = k % 2 ? 0.12 : 0.88; await go(w, b.x + b.w * (k === 0 ? 0.14 : k === 1 ? 0.86 : 0.5), b.y + b.h * top); front(e); await w(700); if (k === 1) ring(); if (k === 2) file(); await w(620); } }
   });
   // his northstar opens on home. he swipes up, his paths rise, and the job path takes him back to everything he was doing, in one place
-  const rise = async w => { const up = el('div', 'ripple', L.el); Object.assign(up.style, { left: '960px', top: '860px', borderColor: '#fff', backgroundColor: '#FFFFFF59' }); up.animate([{ translate: '0 0', opacity: 0, scale: 0.6 }, { translate: '0 -40px', opacity: 1, scale: 0.8, offset: 0.2 }, { translate: '0 -420px', opacity: 0, scale: 0.7 }], { duration: 900, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'both' }).onfinish = () => up.remove(); await w(240);
-    await L.to('home', { space: true, quick: true }); const W = [...L.root.children].filter(c => _px(c.style.top) > 150 && L.box(c).h > 200); W.forEach(c => { c.getAnimations().forEach(a => { if (!a.animationName) a.cancel(); }); const row = Math.round((L.box(c).y - 175) / 290); c.animate([{ translate: '0 ' + (560 + row * 60) + 'px', opacity: 0 }, { translate: '0 0', opacity: +getComputedStyle(c).opacity }], { duration: 1250, delay: row * 70, easing: 'cubic-bezier(.16,.8,.24,1)', fill: 'backwards' }); }); };
-  runner(o, async w => { capNow = capNow || ''; await L.open('home0'); await w(2600); await rise(w); await w(2600);
+  runner(o, async w => { capNow = capNow || ''; await L.open('home0'); await w(2600); await swipeUp(L, w, 'home'); await w(2600);
     { const c = [...L.root.children].find(x => /a strong fit at lumen/.test(x.textContent)); await L.press(w, c ? [L.box(c).x + 150, L.box(c).y + 130] : [600, 300]); if (c && !asleep()) c.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.12)' }], { duration: 300, fill: 'forwards' }); } await w(350);
     await L.to('j1', Object.assign({ space: true }, JOB)); await jobSearch(L, w); await w(3200); await L.to('home0', { space: true }); });
 }
@@ -1074,7 +1087,7 @@ WR.addEventListener('click', e => { if (MAP.open) { MAP.close(); return; } nav(e
 addEventListener('mousemove', flash2);
 addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); if (window.visualViewport) visualViewport.addEventListener('resize', fit); fit(); setTimeout(fit, 400);
 </script>
-<script>if (/[?&]review/.test(location.search)) document.write('<script src="review.js?v=1224f"><\/script>');</script>
+<script>if (/[?&]review/.test(location.search)) document.write('<script src="review.js?v=1224h"><\/script>');</script>
 <script>go(Math.max(0, (parseInt(location.hash.slice(1), 10) || 1) - 1));</script>
 </body>
 </html>
