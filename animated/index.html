@@ -11,7 +11,7 @@
   html { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   #wrap { position: fixed; inset: 0; overflow: hidden; background: #000; }
   /* the sky runs edge to edge behind the slide, whatever the window's shape */
-  #skyT, #skyB { position: absolute; left: 0; width: 100%; transition: background-color 850ms cubic-bezier(.4,0,.1,1); }
+  #skyT, #skyB { position: absolute; left: 0; width: 100%; }
   #skyT { top: 0; }
   #sky, #rain { position: absolute; left: 0; width: 100%; }
   #sky > div { position: absolute; inset: 0; }
@@ -20,7 +20,8 @@
   .slide { position: absolute; inset: 0; display: none; }
   .slide.on { display: block; }
   .abs { position: absolute; }
-  canvas.film { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: inherit; }
+  .film { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: inherit; overflow: hidden; background-size: cover; background-position: 50%; }
+  .film video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
   .scene { position: absolute; inset: 0; pointer-events: none; }
   /* everything that floats rises and settles on one clock, at one pace, and its shadow on the floor answers */
   @keyframes drift { from, to { translate: 0 0; } 50% { translate: 0 calc(var(--amp, 12px) * -1); } }
@@ -43,8 +44,9 @@
   /* what opens over a screen is above every piece of it, and a ripple is above that */
   .stage .over { z-index: 60; pointer-events: none; }
   .stage > .ripple { z-index: 70 !important; }
-  .stage .host > div > * { transition: filter 200ms cubic-bezier(.4,0,.6,1), opacity 200ms cubic-bezier(.4,0,.6,1); }
-  .stage .host > div > .mv, .stage .mv { transition: background-color 360ms cubic-bezier(.4,0,.1,1), color 360ms cubic-bezier(.4,0,.1,1), border-color 360ms cubic-bezier(.4,0,.1,1), outline-color 360ms cubic-bezier(.4,0,.1,1), box-shadow 360ms cubic-bezier(.4,0,.1,1), opacity 360ms cubic-bezier(.4,0,.1,1); }
+  .stage .host > div > * { transition: filter 380ms cubic-bezier(.4,0,.6,1), opacity 380ms cubic-bezier(.4,0,.6,1); }
+  .stage .mv.slow, .stage .host > div > .mv.slow { transition-duration: 1700ms, 1700ms, 1700ms, 1700ms, 1100ms, 1100ms; transition-timing-function: cubic-bezier(.45,0,.55,1); }
+  .stage .host > div > .mv, .stage .mv { transition: background-color 680ms cubic-bezier(.4,0,.1,1), color 680ms cubic-bezier(.4,0,.1,1), border-color 680ms cubic-bezier(.4,0,.1,1), outline-color 680ms cubic-bezier(.4,0,.1,1), box-shadow 680ms cubic-bezier(.4,0,.1,1), opacity 680ms cubic-bezier(.4,0,.1,1); }
   .stage .host > div > .dim { filter: blur(10px) !important; opacity: 0.3 !important; }
   .stage .host > div > .bf { animation: drift-in 7.6s cubic-bezier(.37,0,.63,1) infinite; }
   .stage .host > div > .bs { animation: ground-in 7.6s cubic-bezier(.37,0,.63,1) infinite; }
@@ -55,22 +57,24 @@
   #north:hover::before, #north:focus-visible::before, #north.on::before { border-color: #FFFFFF; }
   .lite .cap { font-size: 27px !important; }
   .lite #north::after { content: ''; position: absolute; inset: -56px; }
-  /* the map: the slides themselves, floating in the sky of the slide you came from, on the deck's one clock */
-  #map { position: absolute; inset: 0; z-index: 29; display: none; }
-  #map.on { display: block; }
+  /* the map: every slide, floating in the sky of the slide you came from. they are all there already, so resting on north only has to
+     bring them up out of the dark, all of them at once */
+  #map { position: absolute; inset: 0; z-index: 29; opacity: 0; visibility: hidden; will-change: opacity; transition: opacity 420ms cubic-bezier(.4,0,.6,1), visibility 0s linear 420ms; }
+  #map.on { opacity: 1; visibility: visible; transition: opacity 760ms cubic-bezier(.4,0,.6,1), visibility 0s; }
   #map button { all: unset; position: absolute; cursor: pointer; transition: opacity 380ms cubic-bezier(.4,0,.6,1); }
   #map .up { display: block; position: absolute; inset: 0; animation: drift 7.6s cubic-bezier(.37,0,.63,1) infinite; }
-  #map .pic { display: block; width: 100%; height: 100%; box-sizing: border-box; border-radius: 26px; border: 5px solid #FFFFFF38; background-size: cover; background-position: 50%; background-clip: padding-box; background-origin: padding-box; transition: border-color 380ms cubic-bezier(.4,0,.6,1); }
+  #map img { display: block; width: 100%; height: 100%; box-sizing: border-box; border-radius: 26px; border: 5px solid #FFFFFF38; object-fit: cover; transition: border-color 380ms cubic-bezier(.4,0,.6,1); }
   #map .nm { position: absolute; left: 0; right: 0; top: calc(100% + 12px); text-align: center; font: 600 20px/24px "Inter", system-ui, sans-serif; color: #FFFFFF; white-space: nowrap; opacity: 0; transition: opacity 260ms cubic-bezier(.4,0,.6,1); }
-  #map .gd { display: block; position: absolute; left: 9%; width: 82%; top: calc(100% + 52px); height: 12px; border-radius: 50%; background: #0000008C; filter: blur(8px); animation: ground 7.6s cubic-bezier(.37,0,.63,1) infinite; }
-  #map.day .gd { background: #3A4A6680; }
   #map button.here { z-index: 2; }
   #map button.sel { z-index: 3; }
-  #map button.here .pic { border-color: #FFFFFFB0; }
+  #map button.here img { border-color: #FFFFFFB0; }
   #map button.here .nm, #map button.sel .nm { opacity: 1; }
-  #map.pick button:not(.sel) { opacity: .38; }
+  #map.pick button:not(.sel) { opacity: .5; }
   #map.pick button:not(.sel) .nm { opacity: 0; }
-  #map button.sel .pic { border-color: #FFFFFF; }
+  #map button.sel img { border-color: #FFFFFF; }
+  /* the slide you came from, far out of focus behind them */
+  #veil { position: absolute; inset: -60px; background-size: cover; background-position: 50%; filter: blur(46px); opacity: 0; transition: opacity 760ms cubic-bezier(.4,0,.6,1); pointer-events: none; }
+  #veil.on { opacity: .34; }
   #count { position: fixed; right: 18px; top: 14px; font: 500 12px/1 -apple-system, "Inter", sans-serif; color: #fff; opacity: 0; transition: opacity .5s ease; letter-spacing: .04em; pointer-events: none; }
   #count.show { opacity: .45; }
   /* review: a voice note on each slide */
@@ -91,8 +95,9 @@
 </style>
 </head>
 <body>
-<script src="slides-data.js?v=1224d"></script>
-<script src="boards-data.js?v=1224d"></script>
+<script src="slides-data.js?v=1224e"></script>
+<script src="boards-data.js?v=1224e"></script>
+<script src="body-data.js?v=1224e"></script>
 <div id="wrap"><div id="skyT"></div><div id="skyB"></div><div id="sky"></div><canvas id="rain"></canvas><div id="fit"></div></div>
 <div id="count"></div>
 <div id="rev"><button id="recb" title="record a voice note for this slide (r)"><span class="dot"></span><span id="recl">voice note</span></button><span class="where" id="revw"></span><span class="said" id="revs"></span><input id="revt" placeholder="or type a note, enter to save"><button id="revc" style="display:none">copy notes</button></div>
@@ -102,10 +107,10 @@ const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cl
 const box = (e, x, y, w, h, r) => { Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); if (r != null) e.style.borderRadius = typeof r === 'number' ? r + 'px' : r; return e; };
 const HOSTED = /github\.io$/.test(location.hostname) || /[?&]hosted/.test(location.search);
 const STILL = /[?&]still/.test(location.search);
-const VER = '1224d';
+const VER = '1224e';
 const slides = [];
 </script>
-<script src="engine.js?v=1224d"></script>
+<script src="engine.js?v=1224e"></script>
 <script>
 // ---- the slides are the final deck's own code. each helper below finds a piece of a slide by its layer name ----
 const kit = i => parseHTML(SD[i].html);
@@ -136,13 +141,19 @@ function floatUp(o, nodes, shadow, amp) {
 }
 // a film on a slide: painted onto its picture, from its first frame, for as long as the slide is up
 function film(o, node, name, opt) { node.style.overflow = 'hidden'; (o.films = o.films || []).push(name); return FILMS.mount(name, node, opt); }
+// several clips in one picture, one up at a time, each from its own first frame. the one that is up goes round until the next is asked for
+function reel(o, node, names) { node.style.overflow = 'hidden'; node.style.isolation = 'isolate'; node.style.backgroundImage = 'none'; let z = 1, now = 0;
+  const clips = names.map((n, i) => { const d = el('div', 'abs', node); Object.assign(d.style, { inset: 0, borderRadius: 'inherit' }); film(o, d, n); if (i) d.style.visibility = 'hidden'; return d; });
+  const cut = i => { now = i; clips.forEach((d, j) => { d.getAnimations().forEach(a => a.cancel()); d.style.visibility = j === i ? '' : 'hidden'; }); };
+  const turn = i => { if (i === now) return; now = i; const d = clips[i]; d.style.zIndex = ++z; d.style.visibility = ''; FILMS.sync(); if (asleep()) return cut(i); d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: EASE.soft }); after(940, () => { if (now === i) clips.forEach((q, j) => { if (j !== i) q.style.visibility = 'hidden'; }); }); };
+  return { cut, turn }; }
 // a device's screen, emptied of the picture the slide was drawn with, ready for a live board
 function screenOf(node) { node.textContent = ''; node.style.backgroundImage = 'none'; node.classList.add('screen'); node._w = _px(node.style.width); node._h = _px(node.style.height); return node; }
 function laptopOf(o, root) { root = root || o.root; const media = named(root, 'media · desktop'), g = floatUp(o, [media, named(root, 'mac outline · lid'), named(root, 'mac outline · base')], wide(root, 1142) || wide(root, 1170), AMP.device); g.media = media; return g; }
 const shift = (g, dx, dy, k) => { g._t = [dx, dy, k || 1]; g.style.transformOrigin = '0 0'; g.style.transform = 'translate(' + dx + 'px,' + dy + 'px)' + (k ? ' scale(' + k + ')' : ''); const h = g.shadow, q = k || 1; if (h) ['left', 'top', 'width', 'height'].forEach((p, i) => { h.style[p] = (_px(h.style[p]) * q + (i === 0 ? dx : i === 1 ? dy : 0)) + 'px'; }); };
 // pieces leaving a slide and coming back to it, all the way out before anything else comes in
-const away = e => { if (!e || e._off) return; e._off = true; const a = recedeEl(e, null, { ms: 240, blur: 4 }); if (!a) { e.style.visibility = 'hidden'; return; } a.onfinish = () => { if (e._off) e.style.visibility = 'hidden'; a.cancel(); }; };
-const back = (e, d) => { if (!e || !e._off) return; e._off = false; e.style.visibility = ''; arriveEl(e, d || 0, { ms: 440, blur: 4 }); };
+const away = e => { if (!e || e._off) return; e._off = true; const a = recedeEl(e, null, { ms: 380, blur: 4 }); if (!a) { e.style.visibility = 'hidden'; return; } a.onfinish = () => { if (e._off) e.style.visibility = 'hidden'; a.cancel(); }; };
+const back = (e, d) => { if (!e || !e._off) return; e._off = false; e.style.visibility = ''; arriveEl(e, d || 0, { ms: 820, blur: 4, ease: EASE.soft }); };
 const hide = e => { if (e) { e._off = true; e.getAnimations().forEach(a => a.cancel()); e.style.visibility = 'hidden'; } return e; };
 const show = e => { if (e) { e._off = false; e.getAnimations().forEach(a => a.cancel()); e.style.visibility = ''; } return e; };
 
@@ -168,6 +179,9 @@ const NIGHT = new Set(['listing', 'room', 'plants', 'thirsty', 'cart', 'eggs', '
 const pics = e => [e, ...e.querySelectorAll('div')].filter(d => /url\(/.test(d.style.backgroundImage)).sort((a, b) => (_px(b.style.width) || 0) * (_px(b.style.height) || 0) - (_px(a.style.width) || 0) * (_px(a.style.height) || 0));
 const putFilm = (e, name) => { if (!e) return; e.style.isolation = 'isolate'; if (getComputedStyle(e).position === 'static' && !e.style.position) e.style.position = 'relative'; e.style.overflow = 'hidden'; const c = FILMS.mount(name, e, { under: true }).c; c.style.zIndex = -1; };
 window.dressBoard = (key, root) => {
+  // north's lines break about three words sooner, so they read down the panel
+  root.querySelectorAll('div').forEach(e => { const m = e.style.maxWidth, bg = e.style.backgroundColor; if (m === '340px' && /233, 233, 235/.test(bg)) e.style.maxWidth = '256px'; else if (m === '300px' && /233, 233, 235/.test(bg)) e.style.maxWidth = '246px'; else if (!e.children.length && e.style.fontSize === '16px' && e.style.lineHeight === '23px' && e.textContent.length > 24 && !e.style.maxWidth) e.style.maxWidth = '318px'; });
+  if (key === 'home0') { [...root.children].forEach(c => { const n = c.getAttribute('layer-name') || ''; if (!/^(north|composer|name|globe)/.test(n)) c.remove(); }); const c = named(root, 'composer'), t = c && [...c.querySelectorAll('div')].find(d => d.textContent.trim() === 'find a space, or ask north' && !d.children.length); if (t) t.textContent = "what's on your mind"; }
   // on the night colorway a shadow is dark
   if (NIGHT.has(key)) root.querySelectorAll('div').forEach(e => { if (/^blur\(/.test(e.style.filter) && !e.children.length && !e.style.backgroundImage && e.style.backgroundColor) e.style.backgroundColor = '#00000080'; });
   const put = (x, y, st) => { const e = at(root, x, y); if (e) Object.assign(e.style, st); };
@@ -180,8 +194,8 @@ window.dressBoard = (key, root) => {
   // polaris opens with the globe and its name, like every other space
   if (key === 'polaris') { const mag = [...root.children].find(c => c.tagName.toLowerCase() === 'svg' && _px(c.style.left) < 120 && _px(c.style.top) < 120), p = parseBoard('piano');
     if (mag) { const globe = p.children[0], nm = p.children[1]; const t = [...nm.querySelectorAll('*')].find(n => !n.children.length && n.textContent.trim()); if (t) t.textContent = 'polaris'; root.insertBefore(nm, root.firstChild); root.insertBefore(globe, nm); mag.remove(); } }
-  // on slide 8 the man on his screens is the man in his film
-  if (/^w[1-4]$/.test(key)) { const ph = pics(root)[0]; if (ph) { ph.style.backgroundImage = 'url(pics/day/' + (key === 'w2' ? 'rest' : key === 'w1' ? 'curl-up' : 'after-1') + '.webp)'; ph.style.backgroundPosition = '50% 20%'; ph.style.backgroundSize = 'cover'; if (key === 'w3' || key === 'w4') putFilm(ph, 'after1'); } }
+  // the workout shows the exercise as a drawing, with the muscles it works lit up, in the app's own colors
+  if (/^w[1-4]$/.test(key)) { const ph = pics(root)[0]; if (ph) figure(ph, key === 'w3' || key === 'w4' ? 'curls' : 'chest'); if (key === 'w1') root.querySelectorAll('div').forEach(e => { if (!e.children.length && e.textContent.trim() === '35 lb each') e.textContent = '30 lb each'; }); }
   if (key === 'd3') putFilm(named(root, 'the pan'), 'pan');
   // he is between jobs, as his resume says on the slide before
   if (key === 'j3') root.querySelectorAll('div').forEach(e => { if (!e.children.length && /2023 \u2013 Present$/.test(e.textContent.trim())) e.textContent = 'March 2023 \u2013 October 2026'; });
@@ -190,12 +204,32 @@ window.dressBoard = (key, root) => {
     // and one film: it plays here and stops there, so its picture, its bar and its clock sit in the same place on both
     const f = named(root, 'the film'), bar = f && f.nextElementSibling; if (f) Object.assign(f.style, { left: '56px', top: '106px', backgroundImage: 'url(vid/movie.webp)', backgroundSize: 'cover', backgroundPosition: '50%' });
     if (bar) { Object.assign(bar.style, { left: '80px', top: '723px' }); bar.querySelectorAll('div').forEach(d => { if (d.children.length) return; const t = d.textContent.trim(); if (t === '18:42') d.textContent = '1:02:10'; else if (t === '29:10') d.textContent = '2:49:00'; if (d.style.width === '64%') d.style.width = '37%'; if (/64%/.test(d.style.left)) d.style.left = 'calc(37% - 9px)'; }); } }
-  if (key === 'm2') { const f = named(root, 'the film'); if (f) Object.assign(f.style, { backgroundImage: 'url(vid/movie-hold.webp)', backgroundSize: 'cover', backgroundPosition: '50%' }); }
+  if (key === 'm2') { root.querySelectorAll('div').forEach(e => { if (!e.children.length && /in three steps\.$/.test(e.textContent)) e.textContent = e.textContent.replace('three steps', 'four steps'); }); const f = named(root, 'the film'); if (f) Object.assign(f.style, { backgroundImage: 'url(vid/movie-hold.webp)', backgroundSize: 'cover', backgroundPosition: '50%' }); }
+  // he has been asking as he watches, so the conversation beside the film is already full
+  if (key === 'm2') { const q = [...root.querySelectorAll('div')].find(d => !d.children.length && /^why does one hour there/.test(d.textContent)), mine = q && q.parentNode.parentNode, ans = mine && mine.nextElementSibling; if (ans) [['wait, which planet are they on', "miller's planet. her beacon said it was safe, but by its clock she had only just landed."], ["who's still up on the ship", 'romilly. he stayed behind to study the black hole while they went down.']].forEach(([a, b]) => { const m = mine.cloneNode(true), n = ans.cloneNode(true), leaf = e => [...e.querySelectorAll('div')].find(d => !d.children.length); leaf(m).textContent = a; leaf(n).textContent = b; mine.before(m, n); }); }
   // the cart is the end of the shoe's conversation, so north answers there the way it has all along
   if (key === 'buy') root.querySelectorAll('[layer-name="you"]').forEach(y => { const n = y.nextElementSibling; if (!n) return; const b = document.createElement('div'); Object.assign(b.style, { alignSelf: 'start', backgroundColor: '#E9E9EB', borderRadius: '22px', boxSizing: 'border-box', flexShrink: 0, maxWidth: '340px', padding: '12px 16px' }); n.replaceWith(b); b.appendChild(n); Object.assign(n.style, { color: '#1B242C', fontSize: '15px', lineHeight: '21px' }); });
   // the space's globe and name rest gray, like north's ring, until the hand is on them
   if (BD[key].w === 1920 && !/^(clothes|fit|bird)$/.test(key)) [...root.children].forEach(e => { const l = _px(e.style.left), t = _px(e.style.top), h = _px(e.style.height) || 30; if (t > 60 && t < 95 && l < 135 && h <= 34 && e.style.outlineStyle !== 'solid') e.style.opacity = 0.5; });
 };
+// a figure drawn in the app's colors. what the exercise works is lit, and in the curls the arms lift with the count
+const WORKS = { chest: { on: ['chest'], some: ['triceps', 'deltoids'], says: ['chest', 'triceps'] }, curls: { on: ['biceps'], some: ['forearm'], says: ['biceps', 'forearms'] } };
+function figure(node, what) {
+  const B = window.BODY, ALL = (k, side) => (B[k][side] || []).map(d => '<path d="' + d + '"/>').join(''), g = (k, side) => '<g class="mus" data-m="' + k + '">' + ALL(k, side) + '</g>';
+  const still = ['trapezius', 'neck', 'chest', 'obliques', 'abs', 'adductors', 'quadriceps', 'deltoids'].map(k => ['common', 'left', 'right'].map(sd => g(k, sd)).join('')).join('') + '<g class="skin">' + ALL('head', 'common') + ALL('hair', 'common') + '</g>';
+  const bell = '<g class="bell"><rect x="-58" y="-9" width="116" height="18" rx="9"/><rect x="-92" y="-42" width="34" height="84" rx="13"/><rect x="58" y="-42" width="34" height="84" rx="13"/><circle r="25" class="skin"/></g>';
+  const arm = (side, sx, sy, turn) => '<g class="arm" transform="rotate(' + turn + ' ' + sx + ' ' + sy + ')">' + g('triceps', side) + g('biceps', side) + '<g class="fore" data-side="' + side + '">' + g('forearm', side) + '</g>' + bell + '</g>';
+  node.textContent = ''; Object.assign(node.style, { backgroundImage: 'linear-gradient(180deg, #5F7F9F 0%, #4B6682 100%)', overflow: 'hidden', isolation: 'isolate' });
+  node.innerHTML = '<svg viewBox="6 40 712 712" style="position:absolute;inset:0;width:100%;height:100%" preserveAspectRatio="xMidYMin slice"><g>' + still + arm('left', 236, 362, -9) + arm('right', 491, 362, 9) + '</g></svg><div class="tags" style="position:absolute;left:18px;top:18px;display:flex;flex-direction:column;gap:7px"></div>';
+  node.querySelectorAll('.skin').forEach(e => { e.setAttribute('fill', '#C9D6E3'); }); node.querySelectorAll('.bell').forEach(e => e.setAttribute('fill', '#E9EEF4')); node.querySelectorAll('.bell .skin').forEach(e => e.setAttribute('fill', '#C9D6E3'));
+  node.querySelectorAll('.arm .mus').forEach(e => { e.setAttribute('stroke', '#54738F'); e.setAttribute('stroke-width', '7'); e.setAttribute('paint-order', 'stroke'); });
+  node._work = k => { const W = WORKS[k]; node.querySelectorAll('.mus').forEach(e => { const m = e.dataset.m; e.style.transition = 'fill 700ms ' + EASE.soft; e.style.fill = W.on.includes(m) ? '#FFE58A' : W.some.includes(m) ? '#D9D6A6' : '#9FB5CB'; });
+    node.querySelector('.tags').innerHTML = W.says.map((t, i) => '<div style="display:flex;align-items:center;gap:9px;font:600 15px/20px Inter,system-ui;color:#fff"><i style="width:10px;height:10px;border-radius:50%;background:' + (i ? '#D9D6A6' : '#FFE58A') + '"></i>' + t + '</div>').join(''); };
+  // u: 0 hanging, 1 at the top. seen from the front, a forearm coming up toward you gets shorter, then turns over
+  const EL = { left: [190, 507, 16.7, -1], right: [537, 502, -16.7, 1] };
+  node._lift = u => { const th = (10 + u * 128) * Math.PI / 180, c = Math.cos(th), k = 1 + 0.2 * Math.sin(th); node.querySelectorAll('.arm').forEach(a => { const f = a.querySelector('.fore'), [x, y, q, dir] = EL[f.dataset.side], b = a.querySelector('.bell'), L = 205, ax = Math.sin(q * Math.PI / 180), ay = Math.cos(q * Math.PI / 180); f.setAttribute('transform', 'translate(' + x + ' ' + y + ') rotate(' + q + ') scale(1 ' + c.toFixed(3) + ') rotate(' + -q + ') translate(' + -x + ' ' + -y + ')'); b.setAttribute('transform', 'translate(' + (x - ax * L * c) + ' ' + (y + ay * L * c) + ') rotate(' + -9 * dir + ') scale(' + k + ')'); }); };
+  node.querySelectorAll('.bell').forEach(b => { b.style.display = what === 'curls' ? '' : 'none'; }); if (what !== 'curls') { node.querySelectorAll('.fore').forEach(f => f.insertAdjacentHTML('beforeend', '<g fill="#C9D6E3">' + ALL('hands', f.dataset.side) + '</g>')); }
+  node._work(what); node._lift(0); node._fig = true; }
 const live = (node, w, h, touch) => { const S = stage(screenOf(node), w, h, touch); S.dress = window.dressBoard; return S; };
 
 // ---- small things a board does while it is on screen ----
@@ -281,7 +315,7 @@ let FILMED = null;
 function dayFilm(o, R, kind, lines, floor) {
   const bar = el('div', 'abs floor', R); box(bar, 138, 864, 400, 22); bar.style.background = floor;
   const mv = el('div', 'abs', R); mv.setAttribute('layer-name', 'media \u00b7 his day'); box(mv, 138, 405, 400, 410, 30); mv.style.overflow = 'hidden'; mv.style.isolation = 'isolate';
-  const clips = lines.map((l, i) => { const d = el('div', 'abs', mv); Object.assign(d.style, { inset: 0, borderRadius: 'inherit', background: 'url(pics/day/' + kind + '-' + (i + 1) + '.webp) 50% / cover' }); return { d, name: kind + (i + 1), c: film(o, d, kind + (i + 1)).c }; });
+  const clips = lines.map((l, i) => { const d = el('div', 'abs', mv); Object.assign(d.style, { inset: 0, borderRadius: 'inherit' }); return { d, name: kind + (i + 1), s: film(o, d, kind + (i + 1)).s }; });
   floatUp(o, [mv], bar, AMP.film);
   const words = el('div', 'abs', R); words.setAttribute('layer-name', 'text \u00b7 his line'); box(words, 98, 280, 480, 96);
   Object.assign(words.style, { display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', textAlign: 'center', font: '600 26px/34px "Inter", system-ui, sans-serif', color: '#FFFFFFE6', textWrap: 'balance' });
@@ -292,105 +326,128 @@ function dayFilm(o, R, kind, lines, floor) {
   D.cut = i => { D.now = i; clips.forEach((c, j) => { c.d.getAnimations().forEach(a => a.cancel()); if (j !== i) stop(c); else c.d.style.visibility = ''; }); };
   D.run = () => FILMS.sync();
   D.melt = i => { if (i === D.now) return D.run(); D.now = i; const c = clips[i]; c.d.getAnimations().forEach(a => a.cancel()); c.d.style.zIndex = ++z; c.d.style.visibility = ''; FILMS.sync(); if (asleep()) return D.cut(i);
-    c.d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 480, easing: EASE.soft }); after(510, () => { if (D.now === i) clips.forEach((q, j) => { if (j !== i) stop(q); }); }); };
+    c.d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: EASE.soft }); after(940, () => { if (D.now === i) clips.forEach((q, j) => { if (j !== i) stop(q); }); }); };
   // between the two slides the film stays where it is, and what it was showing melts into what it shows now
-  D.take = () => { const f = FILMED; FILMED = D; if (!f || f === D || asleep()) return; const v = f.clips[f.now].c; try { const c = document.createElement('canvas'); c.width = c.height = 640; c.getContext('2d').drawImage(v, 0, 0, 640, 640); Object.assign(c.style, { position: 'absolute', left: 0, top: '-1px', width: '100%', height: '103%', objectFit: 'cover', zIndex: 999 }); mv.appendChild(c); c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 820, easing: EASE.soft, fill: 'forwards' }).onfinish = () => c.remove(); } catch (e) {} };
-  D.quiet = () => {};
-  D.say = (t, now) => { words.textContent = ''; const d = el('div', '', words); d.textContent = t; if (!now) arriveEl(d, 60, { ms: 480, blur: 4 }); };
+  D.take = () => { const f = FILMED; FILMED = D; if (!f || f === D || asleep()) return; const v = f.clips[f.now].s.v; if (!v || v.readyState < 2) return; try { const c = document.createElement('canvas'); c.width = c.height = 640; c.getContext('2d').drawImage(v, 0, 0, 640, 640); Object.assign(c.style, { position: 'absolute', left: 0, top: '-1px', width: '100%', height: '103%', objectFit: 'cover', zIndex: 999 }); mv.appendChild(c); c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1100, easing: EASE.soft, fill: 'forwards' }).onfinish = () => c.remove(); } catch (e) {} };
+    D.say = (t, now) => { words.textContent = ''; const d = el('div', '', words); d.textContent = t; if (!now) arriveEl(d, 60, { ms: 480, blur: 4 }); };
   D.hush = () => recedeEl(words.firstElementChild, null, { ms: 280, blur: 4 });
   return D;
 }
 
-// 7 the same day, before northstar. every app he opens takes its own place beside the last one, and none of them go away. they
-// arrive back to back, so the row is full almost at once. each part has its own clip of him and makes one
-// of the four points. next and back walk through the parts before they leave the slide. left alone it plays through once and rests
+// 7 the same day, before northstar. his film on the left, and beside it the two screens he has, each going from app to app. at night
+// the film he is watching fills the big screen, and he leaves it for one app after another. next and back walk through the parts
 { const o = slide(6), R = o.root;
   const head = [...R.children].find(c => c.style.fontSize === '40px'), sec = [...R.children].find(c => c.textContent.trim() === 'the problem');
   [...R.children].forEach(c => { if (/^(chart|line)/.test(c.getAttribute('layer-name') || '')) c.remove(); });
   // its lines sit where slide 8's do
   const mid = { left: 'calc(50% + 241px)', width: '1096px', translate: '-50%' }; Object.assign(sec.style, mid, { top: '72px' }); Object.assign(head.style, mid, { top: '146px', lineHeight: '56px' });
-  const HOLD = [8, 7.5, 6.5], FLOOR = '#2C364480';
-  const PARTS = [
-    { line: 'interfaces don\'t take the shape we need.', kind: 'phone', apps: ['w1', 'w2', 'w3', 'w4'], at: [0, 0.45, 0.9, 1.35] },
-    { line: 'models & tools are scattered across separate products.', kind: 'laptop', apps: ['j1', 'j2', 'j3', 'j4'], at: [0, 0.4, 0.8, 1.2] },
-    { line: 'we download apps for everything we want to do.', kind: 'phone', apps: ['d1', 'd2', 'd3', 'd4'], at: [0, 0.4, 0.8, 1.2] },
-    { line: 'capabilities are hard to find, use, & share.', kind: 'night', apps: ['film', 'f1', 'f2', 'f4'], at: [0, 0.4, 0.8, 1.2] }];
-  const D = dayFilm(o, R, 'before', PARTS, FLOOR); o.assets = [...D.assets, 'pics/movie-first.jpg', ...PARTS.flatMap(p => p.apps.filter(a => a !== 'film').map(a => 'pics/day/' + a + '.webp'))];
-  // the devices: same size, same distance apart, one shadow each. four phones stand in a row, four wide screens two by two, and the
-  // two up in the sky have no shadow. they stand a little in front of his film, on the floor slide 8's devices stand on
-  const RIM = 10, CX = 1209, KIND = { phone: { w: 234, h: 507, r: 36, iw: 720, cols: 4, gap: 36, top: 392, floor: 998 }, laptop: { w: 456, h: 285, r: 16, iw: 1585, cols: 2, gap: 32, top: 283, floor: 998 },
-    // at night the film is playing on his tablet, beside the phone he keeps going back to
-    night: { w: 204, h: 442, r: 32, iw: 720, cols: 4, gap: 28, top: 457, floor: 998 }, tablet: { w: 384, h: 288, r: 20, iw: 384 } };
+  const FLOOR = '#2C364480', RIM = 10, two = n => String(n).padStart(2, '0');
+  const LINES = ['interfaces don\'t take the shape we need.', 'models & tools are scattered across separate products.', 'we download apps for everything we want to do.', 'capabilities are hard to find, use, & share.'];
+  const D = dayFilm(o, R, 'before', LINES, FLOOR), APPS = ['w1', 'w2', 'w3', 'w4', 'j1', 'j2', 'j3', 'j4', 'd1', 'd2', 'd3', 'd4', 'f1', 'f2', 'f4']; o.assets = [...D.assets, 'vid/movie_loop.webp', ...APPS.map(a => 'pics/day/' + a + '.webp')];
   const floorL = el('div', 'abs', R), cardL = el('div', 'abs', R); [floorL, cardL].forEach(l => box(l, 640, 270, 1140, 760)); floorL.setAttribute('layer-name', 'floor bars'); cardL.setAttribute('layer-name', 'his screens');
-  let cards = [];
-  const open = (key, kind, still) => { const N = KIND.night, night = kind === 'night', K = key === 'film' ? KIND.tablet : KIND[kind], G = KIND[kind], n = cards.length, c = { key, off: [] }, W = K.w + 2 * RIM, H = K.h + 2 * RIM, col = n % G.cols, row = Math.floor(n / G.cols), pw = N.w + 2 * RIM, tw = KIND.tablet.w + 2 * RIM,
-      x = (night ? CX - (tw + 3 * (pw + N.gap)) / 2 + (n ? tw + N.gap + (n - 1) * (pw + N.gap) : 0) : CX - (G.cols * W + (G.cols - 1) * G.gap) / 2 + col * (W + G.gap)) - 640, y = (night ? 925 - H + 0 : G.top + row * (H + G.gap)) - 270, ground = (n + G.cols) >= 4;
-    c.sh = el('div', 'abs', floorL); box(c.sh, x, G.floor - 270, W, 20); c.fl = el('div', 'floor sh', c.sh); Object.assign(c.fl.style, { width: '100%', height: '100%', background: FLOOR }); if (!ground) c.sh.style.display = 'none';
-    c.pos = el('div', 'abs', cardL); box(c.pos, x, y, W, H);
-    const g = el('div', 'fl', c.pos); g.style.setProperty('--amp', AMP.device + 'px'); c.body = el('div', 'abs', g); Object.assign(c.body.style, { inset: 0 });
-    const rim = el('div', 'abs', c.body); Object.assign(rim.style, { inset: 0, borderRadius: K.r + RIM + 'px', background: '#FFFFFF5C', backdropFilter: 'blur(16px)', webkitBackdropFilter: 'blur(16px)' });
-    const scr = el('div', 'abs', c.body); Object.assign(scr.style, { inset: RIM + 'px', borderRadius: K.r + 'px', overflow: 'hidden', isolation: 'isolate', background: '#fdfdfd' });
-    c.in = el('div', 'abs', scr); Object.assign(c.in.style, { left: 0, top: 0, width: K.iw + 'px', height: Math.ceil(K.h * K.iw / K.w) + 'px', transformOrigin: '0 0', transform: 'scale(' + K.w / K.iw + ')', background: key === 'film' ? '#000' : 'url(pics/day/' + key + '.webp) 0 0 / 100% auto no-repeat' });
-    if (key === 'film') player(c, still);
-    if (LIFE[key] && !still) LIFE[key](c);
-    cards.push(c); inStep(); if (!still) { arriveEl(c.body, 0, { ms: 520, blur: 5 }); arriveEl(c.fl, 0, { ms: 520, blur: 0 }); } return c; };
-  // the film itself, playing, in an ordinary player
-  (o.films = o.films || []).push('movie_loop');
-  const player = c => { const f = el('div', 'abs', c.in); box(f, 0, 36, 384, 216); FILMS.mount('movie_loop', f);
-    const say = (s, x, y, a) => { const e = el('div', 'abs', c.in); Object.assign(e.style, { left: x + 'px', top: y + 'px', font: '500 10px/12px "Inter", system-ui, sans-serif', color: '#FFFFFFD9', opacity: a || 1, fontVariantNumeric: 'tabular-nums' }); e.textContent = s; return e; };
-    say('Interstellar', 18, 13).style.fontWeight = 600; const now = say('1:02:10', 18, 265), left = say('2:49:00', 324, 265, .7); const tr = el('div', 'abs', c.in); box(tr, 66, 269, 250, 3, 2); tr.style.background = '#FFFFFF40'; const on = el('div', 'abs', tr); box(on, 0, 0, 92, 3, 2); on.style.background = '#E5E7EA'; const k = el('div', 'abs', tr); box(k, 87, -4, 11, 11, 6); k.style.background = '#fff';
-    let s = 3730; c.off.push(repeat(1000, () => { s++; now.textContent = Math.floor(s / 3600) + ':' + two(Math.floor(s / 60) % 60) + ':' + two(s % 60); })); };
-  const two = n => String(n).padStart(2, '0');
-  const shut = cs => cs.forEach(c => { c.off.forEach(f => f()); c.pos.remove(); c.sh.remove(); });
-  // what each app does while it is in front. a patch of the app's own background covers what hasn't happened yet
+  // where the two screens stand in each kind of part
+  const PH = { w: 278, h: 603, r: 44, iw: 720 }, LT = { w: 536, h: 335, r: 14, iw: 1585 };
+  const KIND = { phone: [Object.assign({ x: 226, y: 34 }, PH), Object.assign({ x: 616, y: 34 }, PH)], laptop: [Object.assign({ x: 2, y: 150 }, LT), Object.assign({ x: 582, y: 150 }, LT)], night: [{ w: 780, h: 585, r: 24, iw: 780, x: 6, y: 52 }, { w: 270, h: 585, r: 42, iw: 720, x: 844, y: 52 }] };
+  let cards = [], tok = 0;
+  // one app on one screen
+  const page = (c, key) => { const K = c.K, pg = { off: [] }, w = el('div', 'abs', c.scr); Object.assign(w.style, { inset: 0, overflow: 'hidden', background: '#fdfdfd' }); pg.el = w; pg.in = el('div', 'abs', w);
+    Object.assign(pg.in.style, { left: 0, top: 0, width: K.iw + 'px', height: Math.ceil(K.h * K.iw / K.w) + 'px', transformOrigin: '0 0', transform: 'scale(' + K.w / K.iw + ')', background: key === 'film' ? '#000' : BUILT[key] ? '#fdfdfd' : 'url(pics/day/' + key + '.webp) 0 0 / 100% auto no-repeat' }); if (BUILT[key]) BUILT[key](pg); return pg; };
+  const open = (i, key, kind, still) => { const K = KIND[kind][i], c = { K, i }, W = K.w + 2 * RIM, H = K.h + 2 * RIM;
+    c.sh = el('div', 'abs', floorL); box(c.sh, K.x, 998 - 270, W, 20); c.fl = el('div', 'floor sh', c.sh); Object.assign(c.fl.style, { width: '100%', height: '100%', background: FLOOR });
+    c.pos = el('div', 'abs', cardL); box(c.pos, K.x, K.y, W, H); const g = el('div', 'fl', c.pos); g.style.setProperty('--amp', AMP.device + 'px'); c.body = el('div', 'abs', g); Object.assign(c.body.style, { inset: 0 });
+    const rim = el('div', 'abs', c.body); Object.assign(rim.style, { inset: 0, borderRadius: K.r + RIM + 'px', background: '#FFFFFF5C' });
+    c.scr = el('div', 'abs', c.body); Object.assign(c.scr.style, { inset: RIM + 'px', borderRadius: K.r + 'px', overflow: 'hidden', isolation: 'isolate', background: '#101114' });
+    c.pg = page(c, key); if (LIFE[key] && !still) LIFE[key](c.pg); cards[i] = c; return c; };
+  // both screens come up together
+  const raise = () => { inStep(); cards.forEach(c => { arriveEl(c.body, 0, { ms: 820, blur: 5, ease: EASE.soft }); arriveEl(c.fl, 0, { ms: 820, blur: 0 }); }); };
+  const shut = cs => cs.forEach(c => { c.pg.off.forEach(f => f()); c.pos.remove(); c.sh.remove(); });
+  // he leaves one app for the next: the whole screen slides over, the way a phone or a laptop does it
+  const swipe = (i, key) => { const c = cards[i], was = c.pg, now = page(c, key), t = { duration: 620, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'both' }; was.off.forEach(f => f()); c.pg = now; if (LIFE[key]) LIFE[key](now); if (asleep()) return was.el.remove();
+    was.el.animate([{ translate: '0 0' }, { translate: '-108% 0' }], t).onfinish = () => was.el.remove(); now.el.animate([{ translate: '108% 0' }, { translate: '0 0' }], t); };
   const patch = (c, x, y, w, h, bg) => { const p = el('div', 'abs', c.in); box(p, x, y, w, h); p.style.background = bg || '#fdfdfd'; return p; };
+  const say = (c, t, x, y, st) => { const e = el('div', 'abs', c.in); Object.assign(e.style, { left: x + 'px', top: y + 'px', font: '500 27px/36px "Inter", system-ui, sans-serif', color: '#0B0B0C', whiteSpace: 'nowrap' }, st || {}); e.textContent = t; return e; };
   // an answer being written, from the top down
-  const written = (x, y, w, h, ms) => c => { const win = el('div', 'abs', c.in); box(win, x, y, w, h); win.style.overflow = 'hidden'; const p = el('div', 'abs', win); box(p, 0, 0, w, h + 90); p.style.background = 'linear-gradient(180deg, #fdfdfd00 0px, #fdfdfd 90px)'; p.style.translate = '0 -90px';
-    p.animate([{ translate: '0 -90px' }, { translate: '0 ' + h + 'px' }], { duration: ms, delay: 420, easing: 'linear', fill: 'both' }); };
-  const caret = (x, y, w, h, bg) => c => { const p = patch(c, x, y, w, h, bg); let on = false; p.style.opacity = 0; c.off.push(repeat(480, () => { on = !on; p.style.opacity = on ? 1 : 0; })); };
+  const written = (x, y, w, h, ms, wait) => c => { const win = el('div', 'abs', c.in); box(win, x, y, w, h); win.style.overflow = 'hidden'; const p = el('div', 'abs', win); box(p, 0, 0, w, h + 90); p.style.background = 'linear-gradient(180deg, #fdfdfd00 0px, #fdfdfd 90px)'; p.style.translate = '0 -90px';
+    p.animate([{ translate: '0 -90px' }, { translate: '0 ' + h + 'px' }], { duration: ms, delay: wait == null ? 900 : wait, easing: 'linear', fill: 'both' }); };
+  const caret = (x, y, w, h, bg) => c => { const p = patch(c, x, y, w, h, bg); let on = false; p.style.opacity = 0; c.off.push(repeat(520, () => { on = !on; p.style.opacity = on ? 1 : 0; })); };
   const clockAt = (x, y, w, h, st, from, step, show) => c => { const p = patch(c, x, y, w, h); Object.assign(p.style, { display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: '"Inter", system-ui, sans-serif', fontVariantNumeric: 'tabular-nums', color: '#050505', whiteSpace: 'nowrap' }, st); let n = from; p.textContent = show(n); c.off.push(repeat(1000, () => { n += step; p.textContent = show(n); })); };
-  const LIFE = {
-    w1: written(0, 366, 720, 1038, 1300), d1: written(0, 366, 720, 1038, 1000), f1: written(0, 312, 720, 1090, 900), j2: written(330, 494, 1255, 398, 900),
+  const LIFE = { w1: written(0, 366, 720, 1038, 3600), d1: written(0, 366, 720, 1038, 3400), j2: written(330, 494, 1255, 398, 3000),
     w3: c => { caret(394, 819, 12, 52)(c); clockAt(300, 92, 176, 46, { fontSize: '37px', fontWeight: 600, letterSpacing: '-.01em' }, 18 * 60 + 24, 1, n => '00:' + two(Math.floor(n / 60)) + ':' + two(n % 60))(c); },
-    d3: caret(379, 527, 11, 51, '#eaeaec'),
-    d4: clockAt(140, 392, 445, 176, { fontSize: '193px', fontWeight: 200, letterSpacing: '-.035em' }, 11 * 60 + 42, -1, n => Math.floor(n / 60) + ':' + two(n % 60)),
+    d3: caret(379, 527, 11, 51, '#eaeaec'), d4: clockAt(140, 392, 445, 176, { fontSize: '193px', fontWeight: 200, letterSpacing: '-.035em' }, 11 * 60 + 42, -1, n => Math.floor(n / 60) + ':' + two(n % 60)),
     // the rewritten lines land in his resume in the wrong font
-    j3: c => { const p = patch(c, 190, 452, 1196, 224, '#fefefe'); c.off.push(after(620, () => { p.style.opacity = 0; })); },
-    // the texts come in one after another
-    f4: c => { const ends = [268, 329, 388, 450, 510, 740, 948, 1004, 1062], p = patch(c, 0, ends[1], 720, 1064 - ends[1]); ends.slice(2).forEach((y, i) => c.off.push(after(420 + i * 210, () => { p.style.top = y + 'px'; p.style.height = 1064 - y + 'px'; }))); } };
-  // one part of his day. what is up recedes first, then the cut, the line and the first app come together and the others follow
-  let part = 0, alone = true, jobs = [], turned = -1e9, last = false;
-  const later = (ms, fn) => jobs.push(after(ms, fn)), quiet = () => { jobs.forEach(f => f()); jobs = []; };
-  const follow = (i, from) => { const p = PARTS[i]; p.apps.forEach((a, k) => { if (k) later(from + p.at[k] * 1000, () => open(a, p.kind)); }); if (alone && i < PARTS.length - 1) later(from + HOLD[i] * 1000, () => { if (!alone) return; turned = DK.t; turn(i + 1); }); };
-  const turn = i => { quiet(); part = i; const p = PARTS[i], gone = cards; cards = []; gone.forEach(c => { recedeEl(c.body, null, { ms: 280, blur: 5 }); recedeEl(c.fl, null, { ms: 280, blur: 0 }); }); after(290, () => shut(gone)); D.hush(); D.melt(i);
-    later(290, () => { D.say(p.line); open(p.apps[0], p.kind); }); follow(i, 290); };
-  o.reset = () => { quiet(); shut(cards); cards = []; part = last ? PARTS.length - 1 : 0; alone = !last; turned = -1e9; const p = PARTS[part]; D.load(); D.cut(part); D.say(p.line, true);
-    (last || STILL ? p.apps : p.apps.slice(0, 1)).forEach(a => open(a, p.kind, true)); last = false; };
-  o.enter.push(() => { if (STILL) return; D.take(); D.run(); if (part === 0 && cards.length === 1) { LIFE.w1(cards[0]); follow(0, 350); } });
-  o.leave.push(() => { quiet(); D.quiet(); });
+    j3: c => { const p = patch(c, 190, 452, 1196, 224, '#fefefe'); c.off.push(after(1300, () => { p.style.opacity = 0; })); } };
+  // ---- the night. the film on the big screen, in an ordinary player, and the page he sends the clip from
+  const F2 = 'url(pics/day/f2.webp)', F4 = 'url(pics/day/f4.webp)', piece = (c, img, sx, sy, w, h, x, y, k, r) => { const e = el('div', 'abs', c.in); k = k || 1; box(e, x, y, w * k, h * k, r); Object.assign(e.style, { backgroundImage: img, backgroundSize: 720 * k + 'px auto', backgroundPosition: -sx * k + 'px ' + -sy * k + 'px' }); return e; };
+  const BUILT = {
+    film: c => { const f = el('div', 'abs', c.in); box(f, 0, 73, 780, 439); FILMS.mount('movie_loop', f); const W = { color: '#FFFFFFD9', font: '600 19px/24px "Inter", system-ui, sans-serif', fontVariantNumeric: 'tabular-nums' }; say(c, 'Interstellar', 32, 24, W);
+      const now = say(c, '1:02:10', 32, 534, W); say(c, '2:49:00', 676, 534, Object.assign({}, W, { color: '#FFFFFF99' })); const tr = el('div', 'abs', c.in); box(tr, 126, 544, 530, 4, 2); tr.style.background = '#FFFFFF40'; const on = el('div', 'abs', tr); box(on, 0, 0, 195, 4, 2); on.style.background = '#E5E7EA'; const k = el('div', 'abs', tr); box(k, 188, -5, 14, 14, 7); k.style.background = '#fff';
+      let t = 3730; c.run = true; c.off.push(repeat(1000, () => { if (c.run) { t++; now.textContent = Math.floor(t / 3600) + ':' + two(Math.floor(t / 60) % 60) + ':' + two(t % 60); } }));
+      c.glyph = el('div', 'abs', c.in); box(c.glyph, 340, 243, 100, 100, 50); Object.assign(c.glyph.style, { background: '#0000008C', opacity: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }); c.glyph.innerHTML = '<svg width="44" height="44" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/></svg>'; },
+    // the video he found, open
+    watch: c => { patch(c, 0, 0, 720, 100, '#000'); piece(c, F2, 0, 238, 720, 354, 0, 100); const cap = patch(c, 0, 454, 720, 6, '#D7D7DA'), bar = el('div', 'abs', cap); box(bar, 0, 0, 0, 6); bar.style.background = '#E4322B'; bar.animate([{ width: '4px' }, { width: '46px' }], { duration: 9000, fill: 'both' });
+      say(c, 'The Ending Explained in 28 Minutes', 28, 486, { font: '700 35px/44px "Inter", system-ui, sans-serif' }); say(c, '2.4M views, 1 year ago', 28, 536, { color: '#606065', font: '500 25px/32px "Inter", system-ui, sans-serif' }); piece(c, F2, 14, 616, 70, 70, 28, 592, 1, 35); say(c, 'Evan Price', 116, 610, { fontWeight: 700 });
+      const pill = (t, x, w, dark) => { const e = say(c, t, x, dark ? 598 : 694, { width: w + 'px', height: '58px', borderRadius: '29px', background: dark ? '#0B0B0C' : '#ECECEE', color: dark ? '#fff' : '#0B0B0C', textAlign: 'center', font: '600 25px/58px "Inter", system-ui, sans-serif' }); return e; }; pill('Subscribe', 512, 180, true); pill('128K', 28, 140); c.share = pill('Share', 184, 150); pill('Download', 350, 180); pill('Save', 546, 140);
+      piece(c, F2, 0, 690, 720, 871, 0, 790); },
+    // his texts with marcus, and the video going into them
+    texts: c => { piece(c, F4, 0, 0, 720, 204, 0, 0); piece(c, F4, 0, 1070, 720, 491, 0, 1070); const L = el('div', 'abs', c.in); box(L, 26, 226, 668, 830); Object.assign(L.style, { display: 'flex', flexDirection: 'column', gap: '18px' });
+      const T = [['did you finish it??', 0], ['yes but how is he moving the books', 1], ['', 2], ['watch this part and explain it to me', 1], ['gravity', 0], ['what do you mean gravity', 1]].map(([t, me]) => { const e = el('div', '', L); Object.assign(e.style, { alignSelf: me ? 'end' : 'start', background: me ? '#0A7CFF' : '#E6E6EA', color: me ? '#fff' : '#0B0B0C', borderRadius: '30px', padding: '13px 24px', font: '500 28px/36px "Inter", system-ui, sans-serif' }); e.textContent = t;
+        if (me === 2) { Object.assign(e.style, { width: '398px', height: '217px', padding: 0, borderRadius: '28px', backgroundImage: F4, backgroundSize: '720px auto', backgroundPosition: '-28px -517px' }); } return e; }); c.lines = T; } };
+  const RUN = [
+    async w => { await w(6400); swipe(0, 'w3'); await w(3400); swipe(1, 'w4'); await w(5400); },
+    async w => { await w(6200); swipe(0, 'j3'); await w(3600); swipe(1, 'j4'); await w(5600); },
+    async w => { await w(6200); swipe(0, 'd3'); await w(3400); swipe(1, 'd4'); await w(5400); },
+    async w => { const T = cards[0], P = () => cards[1].pg;
+      // the film is playing. he pauses it to ask
+      const ask = P(), blank = patch(ask, 0, 168, 720, 1240), hello = say(ask, 'What can I help with?', 0, 700, { width: '720px', textAlign: 'center', font: '600 40px/52px "Inter", system-ui, sans-serif' }), type = async (c, text, e, step) => { for (const ch of text) { e.textContent += ch; await w(step || 46); } };
+      await w(3400); touch(T.pg, 390, 293); await w(260); FILMS.pause('movie_loop'); T.pg.run = false; T.pg.glyph.animate([{ opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1 }], { duration: 320, easing: EASE.settle, fill: 'forwards' }); await w(1300);
+      // the first app writes him an essay
+      const f = patch(ask, 100, 1412, 440, 50, '#f1f1f1'), t = say(ask, '', 0, 7, { font: '500 30px/36px "Inter", system-ui, sans-serif' }); f.appendChild(t); t.style.position = 'absolute'; f.style.overflow = 'hidden'; await type(ask, 'how is cooper moving the books', t); await w(420); touch(ask, 662, 1457, true); await w(260); f.remove(); hello.remove(); Object.assign(blank.style, { top: '312px', height: '1096px' });
+      const dot = patch(ask, 34, 336, 22, 22, '#0B0B0C'); dot.style.borderRadius = '50%'; dot.animate([{ scale: 0.7, opacity: 0.5 }, { scale: 1, opacity: 1 }], { duration: 520, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }); await w(1500); dot.remove(); blank.remove(); written(0, 312, 720, 1096, 3400, 0)(ask); await w(4300);
+      // so he leaves, and searches for it all over again
+      swipe(1, 'f2'); const s = P(), hid = patch(s, 0, 152, 720, 1409), q = patch(s, 92, 84, 392, 48, '#eaeaea'), qt = say(s, '', 10, 6, { font: '500 27px/36px "Inter", system-ui, sans-serif' }); q.appendChild(qt); q.style.overflow = 'hidden'; await w(1000); await type(s, 'interstellar bookshelf explained', qt); await w(420);
+      const spin = el('div', 'abs', hid); box(spin, 334, 420, 52, 52, 26); Object.assign(spin.style, { border: '5px solid #0000001F', borderTopColor: '#0000008C', boxSizing: 'border-box' }); spin.animate([{ rotate: '0deg' }, { rotate: '360deg' }], { duration: 900, iterations: Infinity }); await w(1300); hid.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }); q.remove(); await w(2100);
+      touch(s, 360, 415); await w(300); swipe(1, 'watch'); await w(3000);
+      // and sends it to his friend from there
+      const v = P(); touch(v, 259, 723, true); await w(260); const sheet = el('div', 'abs', v.in); box(sheet, 0, 1561 - 560, 720, 620, 44); Object.assign(sheet.style, { background: '#F6F6F8', boxShadow: '0 -20px 60px #00000040' }); const inn = { in: sheet, off: v.off }; say(inn, 'Share', 40, 40, { font: '700 36px/44px "Inter", system-ui, sans-serif' });
+      [['Marcus', '', 0], ['mom', '#C98A6B', 1], ['Tasha', '#7D8FC4', 2], ['Copy link', '#A6A6AC', 3]].forEach(([n, col, i]) => { const x = 40 + i * 164, a = i ? patch(inn, x + 14, 128, 110, 110, col) : piece(inn, F4, 317, 72, 86, 86, x + 14, 128, 1.28, 55); a.style.borderRadius = '55px'; say(inn, n, x, 254, { width: '138px', textAlign: 'center', font: '500 24px/32px "Inter", system-ui, sans-serif' }); if (i) { const l = say({ in: a }, n === 'Copy link' ? '' : n[0].toUpperCase(), 0, 0, { width: '110px', textAlign: 'center', color: '#fff', font: '600 46px/110px "Inter", system-ui, sans-serif' }); } });
+      sheet.animate([{ translate: '0 620px' }, { translate: '0 0' }], { duration: 520, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'both' }); await w(1700); touch(v, 109, 1561 - 560 + 183, true); await w(320); swipe(1, 'texts');
+      const m = P(); m.lines.forEach((e, i) => { if (i > 1) e.style.visibility = 'hidden'; }); await w(1200); for (const [i, wait] of [[2, 1500], [3, 2200], [4, 1700], [5, 2600]]) { m.lines[i].style.visibility = ''; m.lines[i].animate([{ opacity: 0, translate: '0 22px' }, { opacity: 1, translate: '0 0' }], { duration: 380, easing: EASE.settle }); await w(wait); } }];
+  // a touch on one of his screens
+  function touch(c, x, y, dark) { const e = el('div', 'abs', c.in); const r = 62; box(e, x - r, y - r, 2 * r, 2 * r, r); Object.assign(e.style, { background: dark ? '#0000003D' : '#FFFFFF66', border: '4px solid ' + (dark ? '#00000059' : '#FFFFFFCC'), boxSizing: 'border-box', zIndex: 9 }); e.animate([{ scale: 0.15, opacity: 1 }, { scale: 1.1, opacity: 0 }], { duration: 640, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'both' }).onfinish = () => e.remove(); }
+  const FIRST = [['w1', 'w2'], ['j1', 'j2'], ['d1', 'd2'], ['film', 'f1']], KINDS = ['phone', 'laptop', 'phone', 'night'];
+  let part = 0, alone = true, turned = -1e9, last = false;
+  const wt = t => ms => new Promise((res, rej) => after(ms, () => t === tok ? res() : rej('left')));
+  const play = async (i, w) => { try { await RUN[i](w); if (!alone || i === RUN.length - 1) return; turned = DK.t; turn(i + 1); } catch (e) { if (e !== 'left') console.error(e); } };
+  const turn = i => { const t = ++tok, w = wt(t); part = i; const gone = cards; cards = []; gone.forEach(c => { c.pg.off.forEach(f => f()); c.pg.off = []; recedeEl(c.body, null, { ms: 380, blur: 4 }); recedeEl(c.fl, null, { ms: 380, blur: 0 }); }); after(400, () => shut(gone)); D.hush(); D.melt(i);
+    (async () => { try { await w(400); } catch (e) { return; } D.say(LINES[i]); FIRST[i].forEach((k, n) => open(n, k, KINDS[i])); raise(); play(i, w); })(); };
+  o.reset = () => { tok++; shut(cards); cards = []; part = last ? RUN.length - 1 : 0; alone = !last; last = false; turned = -1e9; D.load(); D.cut(part); D.say(LINES[part], true); FIRST[part].forEach((k, n) => open(n, k, KINDS[part], true)); };
+  o.enter.push(() => { if (STILL) return; D.take(); D.run(); const w = wt(++tok); cards.forEach((c, n) => { const k = FIRST[part][n]; if (LIFE[k]) LIFE[k](c.pg); }); play(part, w); });
+  o.leave.push(() => { tok++; });
   // coming back to this slide from the one after it opens on its last part
   o.fromAfter = () => { last = true; };
-  o.step = d => { const n = part + d; if (n < 0 || n >= PARTS.length) return false; alone = false;
+  o.step = d => { const n = part + d; if (n < 0 || n >= RUN.length) return false; alone = false;
     // a press that lands just as the part turned by itself was meant for that turn
     if (d > 0 && DK.t - turned < 700) { turned = -1e9; return true; }
-    turn(n); return true; }; }
+    turn(n); return true; };
+  o.films.push('movie_loop'); }
 
 // his job search, one conversation through the fit, the resume and every application
 const JOB = { hold: [/^ok, what would you change$/, /^lead with the consent flow/] };
-async function jobSearch(L, w) { await w(500); await L.say(w, 'ok, what would you change'); await w(200); await L.say(w); await w(500); await L.press(w, 'tailor my resume');
+async function jobSearch(L, w) { await w(1600); await L.say(w, 'ok, what would you change'); await w(300); await L.say(w, null, ['reading your resume', 'comparing it with the posting']); await w(1900); await L.press(w, 'tailor my resume');
   L.lend('j3', [/^tailor my resume for lumen$/], /^four changes/); await L.say(w);
   await L.to('j3', { hold: [/^four changes/, /^keep okra though$/, /^then i'll trim/], skip: [/^how long is my resume now$/, /^a page and a third/] });
-  await w(200); await L.say(w); await w(700); await L.say(w, 'keep okra though'); await w(200); await L.say(w); await w(500);
-  await L.press(w, 'accept all'); await acceptAll(L, w); await w(900);
+  const page = topPiece(L, L.find(/^Avery James$/)), notes = topPiece(L, L.find('4 changes from north')), done = L.making(notes, ['marking up your resume'], { bare: true, ms: 3000, up: 1100 }); await done(w); await L.say(w, null, false); await w(2200);
+  await L.say(w, 'keep okra though'); await w(300); await L.say(w, null, ['finding room for it']); await w(1700);
+  await L.press(w, 'accept all'); await acceptAll(L, w); await w(2200);
   await L.keepGoing(w, [['send', 'send it to lumen'], ['sheet', 'see every application'], ['talk', 'practice the interview']], 1, 'j2',
     { hold: [/^every application is on the right/, /^where am i with everything$/, /^11 applications out/], skip: [/^lumen moved me/, /^moved them to interviewing/, /^i sent one to greenhouse/, /^added it at the bottom/, /^mosaic wants/, /^fieldnote's final/] });
-  await w(200); await L.say(w); await w(500); await L.say(w, 'where am i with everything'); await w(200); await L.say(w); await w(500);
+  await L.say(w, null, ['checking your mail', 'updating all 11']); await w(2000); await L.say(w, 'where am i with everything'); await w(300); await L.say(w, null, ['counting replies']); await w(1500);
   // the row he picks comes up, and the one that was up goes back
-  const a = rowOf(L, 'mosaic'), b = rowOf(L, 'lumen health'); await L.press(w, 'lumen health'); pickRow(a, b); flash(b); }
+  const a = rowOf(L, 'mosaic'), b = rowOf(L, 'lumen health'); await L.press(w, 'lumen health'); pickRow(a, b); flash(b); await w(1200); }
 // accepting the changes settles them into the page: what was struck goes, what was added turns to plain ink, and the notes check off
 async function acceptAll(L, w) { const r = L.root, page = topPiece(L, L.find(/^Avery James$/)); if (!page) return;
   [...page.querySelectorAll('*')].forEach(e => { if (e.children.length && !/underline|line-through/.test(e.style.textDecoration + e.style.textDecorationLine)) { if (/^rgba?\(171, 213|^rgba?\(185, 221/.test(e.style.backgroundColor)) { e.style.transition = 'background-color 420ms'; e.style.backgroundColor = 'transparent'; } return; }
-    const cs = getComputedStyle(e), d = cs.textDecorationLine, m = (cs.color.match(/[\d.]+/g) || []).map(Number); if (/line-through/.test(d)) { e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }).onfinish = () => { e.style.display = 'none'; }; } else if (/underline/.test(d) && m[1] > m[0] + 20 && m[1] > m[2]) { e.style.transition = 'color 420ms, background-color 420ms'; e.style.color = '#1B1B1B'; e.style.textDecoration = 'none'; e.style.backgroundColor = 'transparent'; } });
+    const cs = getComputedStyle(e), d = cs.textDecorationLine, m = (cs.color.match(/[\d.]+/g) || []).map(Number); if (/line-through/.test(d)) { e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 520, fill: 'forwards' }).onfinish = () => { e.style.display = 'none'; }; } else if (/underline/.test(d) && m[1] > m[0] + 20 && m[1] > m[2]) { e.style.transition = 'color 420ms, background-color 420ms'; e.style.color = '#1B1B1B'; e.style.textDecoration = 'none'; e.style.backgroundColor = 'transparent'; } });
   const notes = [L.find('lead with the consent flow'), L.find(/^2 . say patients/), L.find(/^3 . trim the skills/), L.find(/^4 . name the work/)];
   notes.forEach((n, i) => { if (!n) return; let c = n; while (c.parentNode && !(_px(getComputedStyle(c).borderRadius) >= 20 && c.getBoundingClientRect().height / L.k > 60)) { if (c.parentNode === r) break; c = c.parentNode; } if (c && c !== r) { c.style.transition = 'opacity 320ms ' + (i * 70) + 'ms ' + EASE.soft; c.style.opacity = 0.32; } });
   retext(L.find('4 changes from north'), 'all 4 changes are in'); retext(L.find('accept all'), 'accepted'); await w(200); }
@@ -411,49 +468,47 @@ async function acceptAll(L, w) { const r = L.root, page = topPiece(L, L.find(/^A
   const pfl = el('div', 'abs floor', R); box(pfl, 857, 972, 712, 20); pfl.classList.add('sh');
   const ps = el('div', 'abs', padw); box(ps, 16, 16, 760, 570, 22); const M = live(ps, 1366, 1024, true); M.el.classList.add('frost');
   // the film he is watching. it plays on the tablet, and where he stops it is the frame the question is asked over
-  // and it stops exactly on that frame, because the pause is pressed as it comes up, so nothing has to be wound back
-  const HOLD = 3.08, MV = FILMS.get('movie'); MV.manual = true; MV.once = true; MV.end = new Image(); MV.end.src = 'vid/movie-hold.webp?v=' + VER; o.films.push('movie', 'pan');
-  const roll = () => { const f = M.root && named(M.root, 'the film'); if (!f) return; const c = FILMS.mount('movie', f, { under: true }).c; c.style.zIndex = 0; MV.stopAt = 0; };
-  const stop = async w => { MV.stopAt = HOLD; for (let i = 0; i < 60 && MV.on; i++) await w(16); FILMS.stop('movie');
+  const HOLD = 3.08, MV = FILMS.get('movie'); MV.manual = true; MV.once = true; o.films.push('movie', 'pan');
+  const roll = () => { const f = M.root && named(M.root, 'the film'); if (!f) return; const c = FILMS.mount('movie', f, { under: true }).c; c.style.zIndex = 0; };
+  const stop = async w => { FILMS.pause('movie');
     // from here the frame he stopped on is simply the picture, the same one the question is asked over
-    const f = M.root && named(M.root, 'the film'), c = f && f.querySelector('canvas.film'); if (c) { f.style.backgroundImage = 'url(vid/movie-hold.webp)'; await w(60); c.remove(); } };
-  // north counts with him: the path of the weight is drawn as it moves, and the number turns over at the top of each curl
+    const f = M.root && named(M.root, 'the film'), c = f && f.querySelector('.film'); if (c) { f.style.backgroundImage = 'url(vid/movie-hold.webp)'; await w(120); c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' }); await w(260); c.remove(); } FILMS.stop('movie'); };
+  // north counts with him: the drawing lifts as he lifts, and the number turns over at the top of each curl
   const RISE = [0, .07, .19, .41, .67, .89, .99, 1, 1, .92, .76, .55, .35, .19, .08, .02, 0];
-  const count = () => { const ph = P[2].root && named(P[2].root, 'the exercise'), art = ph || (P[2].root && [...P[2].root.querySelectorAll('div')].find(d => d.querySelector(':scope > canvas.film'))), of = P[2].find('of 12'); if (!art || !of) return;
-    const num = of.previousElementSibling, ring = of.parentNode.previousElementSibling.querySelectorAll('circle')[1], C = 2 * Math.PI * 80; let n = 0, top = false; const put = () => { num.textContent = n; ring.style.transition = 'stroke-dasharray 520ms ' + EASE.water; ring.setAttribute('stroke-dasharray', Math.max(0.01, C * n / 12) + ' ' + C); }; put();
-    const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 400 402'); s.setAttribute('style', 'position:absolute;left:0;top:0;width:100%;height:100%;z-index:2'); s.innerHTML = '<path d="M78 366C40 316 26 228 52 152" fill="none" stroke="#FFFFFF" stroke-opacity=".4" stroke-width="5" stroke-linecap="round"/><path d="M78 366C40 316 26 228 52 152" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/><circle r="9" fill="#FFFFFF"/>'; art.appendChild(s);
-    const [, on] = s.querySelectorAll('path'), dot = s.querySelector('circle'), len = on.getTotalLength(); arriveEl(s, 0, { ms: 480, plain: true });
-    P[2].every(() => { const T = (0.3 + FILMS.time('after1')) * 1.7 * 2, i = Math.min(15, Math.floor(T)), u = RISE[i] + (RISE[i + 1] - RISE[i]) * Math.min(1, T - i), q = on.getPointAtLength(len * u); on.setAttribute('stroke-dasharray', len * u + ' ' + len * 2); dot.setAttribute('cx', q.x); dot.setAttribute('cy', q.y);
-      if (u > 0.96 && !top) { top = true; if (n < 12) { n++; put(); } } else if (u < 0.3) top = false; }, 33); };
+  const curl = () => { const T = (0.3 + FILMS.time('after1')) * 1.7 * 2, i = Math.min(15, Math.max(0, Math.floor(T))); return RISE[i] + (RISE[i + 1] - RISE[i]) * Math.min(1, T - i); };
+  const figOf = S => S.root && [...S.root.querySelectorAll('div')].find(d => d._fig);
+  const count = () => { const of = P[2].find('of 12'); if (!of) return; const num = of.previousElementSibling, ring = of.parentNode.previousElementSibling.querySelectorAll('circle')[1], C = 2 * Math.PI * 80; let n = 0, top = true;
+    const put = () => { num.textContent = n; ring.style.transition = 'stroke-dasharray 700ms ' + EASE.water; ring.setAttribute('stroke-dasharray', Math.max(0.01, C * n / 12) + ' ' + C); }; put();
+    P[2].every(() => { const f = figOf(P[2]), u = curl(); if (f) f._lift(u); if (u > 0.96 && !top) { top = true; if (n < 12) { n++; put(); } } else if (u < 0.3) top = false; }, 33); };
   const SHOW = [
-    // the workout: he picks what to do instead, asks what he lifted last, and starts, and the phone counts for him
-    { up: G, hold: 6500, set() { P[0].set('w1'); swapLook(rowOf(P[0], 'targets different muscles'), rowOf(P[0], 'targets chest')); P[1].set('w2'); P[2].set('w3'); },
-      async run(w) { await w(600); await P[0].press(w, 'dumbbell curls'); swapLook(rowOf(P[0], 'targets chest'), rowOf(P[0], 'targets different muscles')); await w(900);
+    // the workout: he picks what to do instead, and the drawing shows what it works. he asks what he lifted last, and the phone counts for him
+    { up: G, hold: 1500, set() { P[0].set('w1'); swapLook(rowOf(P[0], 'targets different muscles'), rowOf(P[0], 'targets chest')); P[1].set('w2'); P[2].set('w3'); },
+      async run(w) { await w(1500); await P[0].press(w, 'dumbbell curls'); swapLook(rowOf(P[0], 'targets chest'), rowOf(P[0], 'targets different muscles')); { const f = figOf(P[0]); if (f) f._work('curls'); } await w(2600);
+        await P[2].press(w, /^start set 1$/); await P[2].to('w4', { quick: true }); count(); await w(2600);
         // he says he'll try 190, and north answers him there
-        await P[1].press(w, 'try 190'); { const b = P[1].find('try 190').parentNode, k = P[1].find('stay at 185').parentNode; b.style.transition = k.style.transition = 'opacity 260ms ' + EASE.soft + ', background-color 260ms ' + EASE.soft; k.style.opacity = 0.4; lift(b); retext(P[1].find('what did i bench last week'), 'i want to try 190'); retext(P[1].find(/^185 for 3 sets/), '190 for 3 sets of 5 then. i moved it to thursday, after you rest your chest.'); } await w(900);
-        await P[2].press(w, /^start set 1$/); await P[2].to('w4'); count(); await w(1000); } },
+        await P[1].press(w, 'try 190'); { const b = P[1].find('try 190').parentNode, k = P[1].find('stay at 185').parentNode, was = P[1].find(/^185 for 3 sets/); b.style.transition = k.style.transition = 'opacity 420ms ' + EASE.soft + ', background-color 420ms ' + EASE.soft; k.style.opacity = 0.4; lift(b); retext(P[1].find('what did i bench last week'), 'i want to try 190'); retext(was, 'moving your week around'); await w(1700); retext(was, '190 for 3 sets of 5 then. i moved it to thursday, after you rest your chest.'); } await w(9000); } },
     // the job search on the laptop. one conversation runs through the fit, the resume and every application
-    { up: [lap, lap.shadow], hold: 2200, set() { L.set('j1', false, { hold: [/^ok, what would you change$/, /^lead with the consent flow/] }); },
+    { up: [lap, lap.shadow], hold: 1800, set() { L.set('j1', false, { hold: [/^ok, what would you change$/, /^lead with the consent flow/] }); },
       async run(w) { await jobSearch(L, w); } },
     // dinner: what he has, the two things he's missing, and cooking it
-    { up: G, hold: 4500, set() { P[0].set('d1'); swapLook(rowOf(P[0], 'garlic chicken & spinach rice'), rowOf(P[0], 'spinach omelette')); P[1].set('d2'); P[2].set('d3'); },
-      async run(w) { P[2].tick('3:45', -1); P[2].tick('6:10', -1); await w(700); await P[0].press(w, 'garlic chicken & spinach rice'); swapLook(rowOf(P[0], 'spinach omelette'), rowOf(P[0], 'garlic chicken & spinach rice'));
-        await w(1100); await P[1].press(w, 'buy both'); lift(P[1].find('buy both').parentNode); retext(P[1].find('buy both'), 'ordered'); tickOff(P[1], 'chicken, 1 lb', 'butter'); await w(160); tickOff(P[1], 'garlic', 'butter'); await w(900); } },
+    { up: G, hold: 3000, set() { P[0].set('d1'); swapLook(rowOf(P[0], 'garlic chicken & spinach rice'), rowOf(P[0], 'spinach omelette')); P[1].set('d2'); P[2].set('d3'); },
+      async run(w) { P[2].tick('3:45', -1); P[2].tick('6:10', -1); await w(1800); await P[0].press(w, 'garlic chicken & spinach rice'); swapLook(rowOf(P[0], 'spinach omelette'), rowOf(P[0], 'garlic chicken & spinach rice'));
+        await w(2800); await P[1].press(w, 'buy both'); { const b = P[1].find('buy both'); lift(b.parentNode); retext(b, 'ordering'); await w(1700); retext(b, 'ordered'); } tickOff(P[1], 'chicken, 1 lb', 'butter'); await w(500); tickOff(P[1], 'garlic', 'butter'); await w(3600); } },
     // the film: watching, stopping to ask, the bookshelf explained, and sent to the friend who told him to watch it
     { up: [pad, pfl], hold: 0, set() { M.set('m1', false); roll(); M.tick('1:02:10', 1); },
-      async run(w) { if (!MV.on) FILMS.start('movie'); const t0 = DK.t; while (FILMS.time('movie') < HOLD - 0.24 && DK.t - t0 < 7000) await w(16); M.tap([M.bw * 0.085, M.bh * 0.74]); await stop(w); await w(180);
+      async run(w) { FILMS.start('movie'); const t0 = DK.t; while (FILMS.time('movie') < HOLD && DK.t - t0 < 7000) await w(16); M.tap([M.bw * 0.085, M.bh * 0.74]); await stop(w); await w(900);
         await M.to('m2', { hold: [/^how is he moving her books$/, /^he's behind her shelf/, /^how the books fall/] });
-        await w(100); await M.say(w, 'how is he moving her books'); await w(300); await M.say(w); await w(200); await M.say(w);
-        await w(500); await M.press(w, 'how the books fall'); await M.to('m3'); M.tick(/^1:52/, 1); await w(2600);
-        await M.press(w, [M.bw * 0.937, M.bh * 0.9414]); await M.to('m4'); await w(1000); await M.press(w, [M.bw * 0.928, M.bh * 0.8555]); retext(M.find('ok now i get it'), 'sent to marcus'); await w(600); } }];
+        await w(500); await M.say(w, 'how is he moving her books'); await w(300); await M.say(w, null, ['looking at the scene', 'finding the right moment']); await w(500); await M.say(w, null, false);
+        await w(2200); await M.press(w, 'how the books fall'); await M.to('m3'); { const got = [...M.root.children].filter(c => M.box(c).h > 200 && M.box(c).y > 120 && M.box(c).w < M.bw * 0.95); if (got.length) await M.making(got, ['building the bookshelf', 'lighting it like the film'], { ms: 3600 })(w); } M.tick(/^1:52/, 1); await w(5200);
+        await M.press(w, [M.bw * 0.937, M.bh * 0.9414]); await M.to('m4'); await w(2200); await M.press(w, [M.bw * 0.928, M.bh * 0.8555]); retext(M.find('ok now i get it'), 'sent to marcus'); await w(1200); } }];
   const ALL = [...G, lap, lap.shadow, pad, pfl];
   let part = 0, alone = true, tok = 0, turned = -1e9, last = false;
-  const live8 = t => ms => new Promise((res, rej) => after(ms, () => t === tok ? res() : rej('left')));
+  const live8 = t => ms => new Promise((res, rej) => after(ms >= 200 ? ms * PACE : ms, () => t === tok ? res() : rej('left')));
   const play8 = async (i, w) => { try { await SHOW[i].run(w); if (!alone || i === SHOW.length - 1) return; await w(SHOW[i].hold); if (!alone) return; turned = DK.t; turn(i + 1); } catch (e) { if (e !== 'left') console.error(e); } };
   const still8 = () => { P.forEach(p => p.rest()); L.rest(); M.rest(); };
   // what is up recedes all the way, his film melts into the next part, and then that part's device arrives with its screen on
   const turn = i => { const t = ++tok, w = live8(t), from = part; part = i; still8(); ALL.forEach(e => { if (!e._off) away(e); }); D.hush(); D.melt(i); if (from === 3) FILMS.stop('movie');
-    (async () => { try { await w(260); ALL.forEach(hide); SHOW[i].set(); D.say(LINES[i]); SHOW[i].up.forEach((e, k) => back(e, Math.floor(k / 2) * 60)); await w(220); } catch (e) { return; } play8(i, w); })(); };
+    (async () => { try { await w(330); ALL.forEach(hide); SHOW[i].set(); D.say(LINES[i]); await w(30); inStep(); SHOW[i].up.forEach(e => back(e, 0)); await w(500); } catch (e) { return; } play8(i, w); })(); };
   o.reset = () => { tok++; still8(); part = last ? SHOW.length - 1 : 0; alone = !last; last = false; turned = -1e9; ALL.forEach(hide); SHOW[part].up.forEach(show); SHOW[part].set(); D.load(); D.cut(part); D.say(LINES[part], true); };
   o.enter.push(() => { if (STILL) return; D.take(); D.run(); FILMS.stop('movie'); const w = live8(++tok); w(350).then(() => play8(part, w)).catch(() => {}); });
   o.leave.push(() => { tok++; FILMS.stop('movie'); });
@@ -477,7 +532,7 @@ const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.k
 
 // 9 slide 5: home, and the spaces behind it
 { const o = productSlide(8); const S = o.S, K = o.keys = ['home', 'polaris', 'piano', 'bookcase', 'reunion'];
-  caption(o, { home: 'BGE-M3 searches your memory + Claude Sonnet 5.5 picks up where you left off', polaris: 'Claude Sonnet 5.5 writes the site + Gemini 4 Neon checks how it looks', piano: 'Basic Pitch hears every note + Claude Sonnet 5.5 teaches the piece', bookcase: 'Gemini 4 Neon reads the manual + Claude Sonnet 5.5 builds it in 3D', reunion: "GPT Image 2.5 draws the oak + SAM 3 finds grandpa's jacket to match the navy" });
+  caption(o, { home: 'BGE-M3 embeddings find the right memory + Claude Sonnet 5.5 picks up where you left off', polaris: 'Claude Sonnet 5.5 writes the site + Gemini 4 Neon checks how it looks', piano: 'Basic Pitch hears every note + Claude Sonnet 5.5 teaches the piece', bookcase: 'Gemini 4 Neon reads the manual + Claude Sonnet 5.5 builds each step in Blender', reunion: "GPT Image 2.5 draws the oak + SAM 3 cuts out grandpa's jacket to match its navy" });
   // the piano plays: the notes fall onto the keys, the keys answer, and the count of clean notes climbs
   const playPiano = () => {
     const roll = [...S.root.querySelectorAll('div')].find(d => _px(d.style.height) === 520 && d.children.length > 30); if (!roll) return;
@@ -502,20 +557,20 @@ const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.k
     [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([i, j]) => { const d = el('div', '', p); Object.assign(d.style, { position: 'absolute', left: i * 100 + '%', top: j * 100 + '%', width: '11px', height: '11px', margin: '-6px 0 0 -6px', background: '#fff', border: '2px solid #2F7BFF', borderRadius: '3px', boxSizing: 'border-box' }); });
     if (!asleep()) p.animate([{ clipPath: 'inset(-10px 100% 100% -10px)' }, { clipPath: 'inset(-10px -10px -10px -10px)' }], { duration: 280, easing: EASE.water }); [[S._x || (S._x = S.find('\u2212120')), says[0]], [S._y || (S._y = S.find('\u221280')), says[1]], [S._w || (S._w = S.find('1440')), says[2]]].forEach(([e, t]) => { if (e && e.isConnected) retext(e, t); }); };
   runner(o, async w => {
-    await S.open('home'); await w(2200);
-    await trail(S, w, K, 'polaris'); S._x = S._y = S._w = null; await w(900); await S.press(w, [986, 430]); pick(948, 334, 82, 178, ['956', '162', '164']); layer('hero media'); await w(1500); await S.press(w, [1054, 650]); pick(1022, 590, 66, 96, ['180', '146', '132']); layer('image'); await w(1500);
-    await trail(S, w, K, 'piano'); playPiano(); await w(5200);
-    await trail(S, w, K, 'bookcase'); buildBookcase(); await w(1900); await S.press(w, 'shelf is in'); shelfIn(); swapLook(rowOf(S, 'pins and the loose shelf'), rowOf(S, 'strap it to the wall')); tickOff(S, 'pins and the loose shelf', 'nail on the back'); retext(S.find('10 of 12'), '11 of 12'); await w(2000);
-    await trail(S, w, K, 'reunion', { hold: [/^fixing the spacing on family reunion/] }); await w(1200); await S.say(w); await w(900);
+    await S.open('home'); await w(3600);
+    await trail(S, w, K, 'polaris'); S._x = S._y = S._w = null; await w(1600); await S.press(w, [986, 430]); pick(948, 334, 82, 178, ['956', '162', '164']); layer('hero media'); await w(2300); await S.press(w, [1054, 650]); pick(1022, 590, 66, 96, ['180', '146', '132']); layer('image'); await w(2300);
+    await trail(S, w, K, 'piano'); playPiano(); await w(7000);
+    await trail(S, w, K, 'bookcase'); buildBookcase(); await w(3200); await S.press(w, 'shelf is in'); shelfIn(); swapLook(rowOf(S, 'pins and the loose shelf'), rowOf(S, 'strap it to the wall')); tickOff(S, 'pins and the loose shelf', 'nail on the back'); retext(S.find('10 of 12'), '11 of 12'); await w(3200);
+    await trail(S, w, K, 'reunion', { hold: [/^fixing the spacing on family reunion/] }); await w(1700); await S.say(w, null, ['looking at the lettering']); await w(1700);
     // the order follows the sizes as the family sends them in
-    await S.press(w, 'sizes'); const n = S.find(/^21 of 34 sizes in$/); for (let k = 22; n && k <= 26; k++) { retext(n, k + ' of 34 sizes in'); await w(260); } await w(1500);
-    await trail(S, w, K, 'home'); await w(300);
+    await S.press(w, 'sizes'); const n = S.find(/^21 of 34 sizes in$/); for (let k = 22; n && k <= 26; k++) { retext(n, k + ' of 34 sizes in'); await w(620); } await w(2200);
+    await trail(S, w, K, 'home'); await w(600);
   });
 }
 
 // 10 slide 5.1: moments. the beat, what to wear, and the bird at the window
 { const o = productSlide(9); const S = o.S, K = ['music', 'clothes', 'bird']; o.keys = ['music', 'clothes', 'fit', 'bird'];
-  caption(o, { music: 'Demucs splits the recording + Stable Audio 2.5 makes the drums + Claude Sonnet 5.5 arranges it', clothes: 'web search checks the weather + Claude Sonnet 5.5 sets the budget + GPT Image 2.5 does the fitting', fit: 'web search checks the weather + Claude Sonnet 5.5 sets the budget + GPT Image 2.5 does the fitting', bird: 'GPT-Live-1.2 watches & talks + Perch 2.0 names the bird from its song' });
+  caption(o, { music: 'BS-RoFormer splits the recording + Gemini Embedding 2 finds the drums + Claude Sonnet 5.5 arranges it', clothes: 'Gemini Embedding 2 finds suits like the ones he saved + Claude Sonnet 5.5 checks his budget', fit: 'GPT Image 2.5 puts the suit on his photo + Claude Sonnet 5.5 works out his size', bird: 'GPT-Live-1.2 watches & talks + Perch 2.0 names the bird from its song' });
   const BEAT = { hold: [/^keys come in later$/, /^keys come in at bar 17/, /^play it from bar 17$/, /^playing from 17/] };
   const all = n => [...S.root.querySelectorAll('[layer-name="' + n + '"]')];
   // the beat before it plays: no keys yet, and the playhead waits at the first bar
@@ -532,52 +587,84 @@ const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.k
   const rack = () => { const T = RACK.map(n => named(S.root, n)), tag = RACK.map(n => named(S.root, n.replace('the clothes', 'tag'))), sh = [0, 1, 2].map(i => named(S.root, 'floor shadow, a suit', i)), k = tag[1], pill = named(S.root, 'try it on me'), price = S.find('$720'); return { T, tag, sh, k, pill, price }; };
   const unpicked = () => { const r = rack(); r.T.concat(r.tag, r.sh, r.pill).forEach(e => { if (e) { e.getAnimations().forEach(a => { if (!a.animationName) a.cancel(); }); e.style.visibility = 'hidden'; } }); if (r.k) { r.k.style.outlineColor = '#FFEF9E00'; r.k.style.transition = 'outline-color 380ms ' + EASE.soft; } if (r.price) { r._c = r.price.style.color; r.price.style.color = '#FFFFFF'; r.price.style.transition = 'color 380ms ' + EASE.soft; } return r; };
   const bring = (e, d, ms) => { if (!e) return; e.style.visibility = ''; arriveEl(e, d, { ms: ms || 760, blur: 10 }); };
+  // the window, live: the picture moves the way a phone held up to a window does, and his song draws itself as it is heard
+  const listen = () => { const win = named(S.root, 'out the window, live'), old = named(S.root, 'his song'); if (!win) return; const im = win.style.backgroundImage, pos = win.style.backgroundPosition, sz = win.style.backgroundSize; win.style.overflow = 'hidden'; win.style.isolation = 'isolate';
+    const pan = document.createElement('div'); Object.assign(pan.style, { position: 'absolute', inset: '-14px', backgroundImage: im, backgroundPosition: pos, backgroundSize: sz || 'cover', zIndex: -1 }); win.insertBefore(pan, win.firstChild); win.style.backgroundImage = 'none';
+    loop(S, pan, [{ transform: 'translate(0px,0px) scale(1)' }, { transform: 'translate(-6px,3px) scale(1.008)', offset: 0.22 }, { transform: 'translate(4px,-5px) scale(1.012)', offset: 0.47 }, { transform: 'translate(7px,4px) scale(1.004)', offset: 0.74 }, { transform: 'translate(0px,0px) scale(1)' }], 11000, { easing: 'ease-in-out' });
+    const panel = [...win.children].find(c => /cheer/.test(c.textContent)); if (panel) panel.style.display = 'none';
+    const W = 1004, H = 196, box2 = document.createElement('div'); box2.setAttribute('layer-name', 'song, live'); Object.assign(box2.style, { position: 'absolute', left: '20px', bottom: '20px', width: W + 'px', height: H + 'px', borderRadius: '26px', overflow: 'hidden', backgroundColor: '#3C4651E8' }); win.appendChild(box2);
+    const cv = document.createElement('canvas'), KX = 2; cv.width = W * KX; cv.height = H * KX; Object.assign(cv.style, { position: 'absolute', inset: 0, width: '100%', height: '100%' }); box2.appendChild(cv); const g = cv.getContext('2d'); g.scale(KX, KX);
+    // cheer, cheer, cheer, birdie, birdie: each is a shape in pitch over time, in kilohertz
+    const cheer = t => 7.2 * Math.pow(0.31, t) + 0.25 * Math.sin(t * 40) * (1 - t), birdie = t => 2.1 + 2.6 * Math.sin(Math.PI * Math.min(1, t * 1.05)), SONG = [[0.35, 0.52, cheer, 'cheer'], [1.08, 0.52, cheer, 'cheer'], [1.81, 0.52, cheer, 'cheer'], [2.62, 0.27, birdie, 'birdie'], [2.98, 0.27, birdie, 'birdie'], [3.34, 0.27, birdie, 'birdie'], [3.7, 0.27, birdie, 'birdie']], LONG = 6.2, SPEED = 150, TOP = 22, BASE = H - 40, y = f => BASE - (f - 1) / 7.6 * (BASE - TOP);
+    const grain = Array.from({ length: 420 }, () => [Math.random() * W * 1.2, TOP + Math.random() * (BASE - TOP), Math.random(), 1 + Math.random() * 3]); let t0 = DK.t;
+    const drawIt = () => { const t = (DK.t - t0) / 1000, X = W - 26; g.clearRect(0, 0, W, H); g.font = '500 12px Inter, system-ui, sans-serif'; g.textBaseline = 'middle';
+      for (const k of [2, 4, 6, 8]) { g.strokeStyle = '#FFFFFF17'; g.lineWidth = 1; g.beginPath(); g.moveTo(54, y(k)); g.lineTo(X, y(k)); g.stroke(); g.fillStyle = '#FFFFFF99'; g.fillText(k + ' kHz', 14, y(k)); }
+      g.save(); g.beginPath(); g.rect(56, 0, X - 56, H); g.clip();
+      for (const [gx, gy, a, w2] of grain) { const px = 56 + (((gx - t * SPEED) % (W * 1.2)) + W * 1.2) % (W * 1.2); g.fillStyle = 'rgba(255,255,255,' + (0.03 + a * 0.07) + ')'; g.fillRect(px, gy, w2 * 2, 1.6); }
+      const n0 = Math.floor((t - 8) / LONG); for (let n = Math.max(0, n0); n <= t / LONG; n++) for (const [at, len, f, says] of SONG) { const s0 = n * LONG + at, x0 = X - (t - s0) * SPEED; if (s0 > t || x0 + len * SPEED < 40) continue; const upTo = Math.min(1, (t - s0) / len);
+        for (const [h, al, lw] of [[1, 1, 5.5], [2, 0.32, 3.5]]) { for (const [bw, ba] of [[lw * 2.6, 0.18], [lw, 1]]) { g.beginPath(); let on = false; for (let u = 0; u <= upTo + 0.001; u += 0.04) { const fq = f(u) * h; if (fq > 8.7) { on = false; continue; } const px = x0 + u * len * SPEED, py = y(fq); on ? g.lineTo(px, py) : g.moveTo(px, py); on = true; } g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = bw; g.strokeStyle = 'rgba(255,239,158,' + al * ba + ')'; g.stroke(); } }
+        if (upTo > 0.5) { g.fillStyle = 'rgba(255,255,255,' + Math.min(1, (upTo - 0.5) * 3) + ')'; g.font = '600 14px Inter, system-ui, sans-serif'; g.fillText(says, x0 + (says === 'cheer' ? 16 : -2), H - 20); g.font = '500 12px Inter, system-ui, sans-serif'; } }
+      g.restore(); g.fillStyle = '#FFFFFF'; g.fillRect(X, TOP - 6, 2, BASE - TOP + 12); }; drawIt(); S.every(drawIt, 33); if (!asleep()) arriveEl(box2, 200, { ms: 800, ease: EASE.soft }); };
   runner(o, async w => {
-    await S.open('music', BEAT); cue(); await w(1200);
-    await S.say(w, 'keys come in later'); await w(150); await S.say(w); keysIn(); await w(1000);
-    await S.say(w, 'play it from bar 17'); await w(100); playBeat(); await S.say(w); await w(4800);
-    await trail(S, w, K, 'clothes', { hold: [/^what should i wear then$/, /^something you can dance in/, /^which one can i actually afford$/, /^kwasi paul\. it.s on sale/] }); const r = unpicked(); await w(250);
-    await S.say(w, 'what should i wear then'); await w(120); r.T.forEach((e, i) => { bring(e, i * 160, 620); bring(r.sh[i], i * 160, 620); bring(r.tag[i], i * 160 + 160, 480); }); await S.say(w); await w(1900);
-    await S.say(w, 'which one can i actually afford'); await w(150); await S.say(w); if (r.k) r.k.style.outlineColor = '#FFEF9E'; if (r.price) r.price.style.color = r._c; [0, 2].forEach(i => [r.T[i], r.tag[i], r.sh[i]].forEach(e => { if (e) { e.style.transition = 'opacity 520ms ' + EASE.soft; e.style.opacity = 0.42; } })); await w(700); bring(r.pill, 0, 320); await w(900);
-    // only now does he see it on himself: his picture resolves where the suits hung
+    await S.open('music', BEAT); S.queue = S.queue.slice(0, 2); cue(); await w(2200);
+    await S.say(w, 'keys come in later'); await w(300); await S.say(w, null, ['listening to the melody', 'placing the keys']); keysIn(); await w(1500);
+    // it goes straight on from there, playing
+    playBeat(); await w(8600);
+    await trail(S, w, K, 'clothes', { hold: [/^what should i wear then$/, /^something you can dance in/, /^which one can i actually afford$/, /^kwasi paul\. it.s on sale/] }); const r = unpicked(); await w(900);
+    await S.say(w, 'what should i wear then'); await w(300); { const find = S.making(r.T, ['checking the weather for saturday', 'reading imani\u2019s page', 'finding suits like the ones you saved'], { bare: true, ms: 3900, step: 0, up: 1200, after: 100 }), told = S.say(w, null, ['checking the weather', 'reading imani\u2019s page', 'finding suits']); await find(w); r.tag.forEach((e, i) => { bring(e, 300, 900); bring(r.sh[i], 0, 1200); }); await told; } await w(2800);
+    await S.say(w, 'which one can i actually afford'); await w(300); await S.say(w, null, ['adding up the trip', 'checking your budget']); if (r.k) r.k.style.outlineColor = '#FFEF9E'; if (r.price) r.price.style.color = r._c; [0, 2].forEach(i => [r.T[i], r.tag[i], r.sh[i]].forEach(e => { if (e) { e.style.transition = 'opacity 900ms ' + EASE.soft; e.style.opacity = 0.42; } })); await w(1300); bring(r.pill, 0, 700); await w(1700);
+    // only now does he see it on himself: north fits it to his photo, and the picture comes up where the suits hung
     await S.press(w, 'try it on me'); await S.to('fit', { hold: [/^what size am i in that$/, /^a 40 jacket and a 32 waist/] });
-    const you = [...S.root.querySelectorAll('[layer-name="you in kwasi paul"]')][0], look = named(S.root, 'looking at the jacket'); if (you && !asleep()) { you.getAnimations().forEach(a => { if (!a.animationName) a.cancel(); }); arriveEl(you, 0, { ms: 900, blur: 22, ease: EASE.soft, deep: true }); } if (look) look.style.visibility = 'hidden';
-    await w(1600); await S.say(w, 'what size am i in that'); await w(100); if (look) { look.style.visibility = ''; if (!asleep()) look.animate([{ opacity: 0, clipPath: 'inset(-8px 100% 100% -8px)' }, { opacity: 1, clipPath: 'inset(-8px -8px -8px -8px)' }], { duration: 620, easing: EASE.water, fill: 'backwards' }); } await S.say(w); await w(1200);
-    await S.press(w, 'add to cart'); const b = S.find('add to cart'); if (b) { retext(b, 'in your cart'); lift(b.parentNode); } { const left = S.find('$63 left'); if (left) flash(rowOf(S, left)); } await w(1600);
+    const you = [...S.root.querySelectorAll('[layer-name="you in kwasi paul"]')][0], look = named(S.root, 'looking at the jacket'); if (look) look.style.visibility = 'hidden'; if (you) await S.making(you, ['fitting it to your photo', 'matching the light'], { bare: true, ms: 3400, up: 1300 })(w);
+    await w(2000); await S.say(w, 'what size am i in that'); await w(300); if (look) { look.style.visibility = ''; if (!asleep()) look.animate([{ opacity: 0, clipPath: 'inset(-8px 100% 100% -8px)' }, { opacity: 1, clipPath: 'inset(-8px -8px -8px -8px)' }], { duration: 1000, easing: EASE.water, fill: 'backwards' }); } await S.say(w, null, ['measuring the jacket']); await w(2200);
+    await S.press(w, 'add to cart'); const b = S.find('add to cart'); if (b) { retext(b, 'in your cart'); lift(b.parentNode); } { const left = S.find('$63 left'); if (left) flash(rowOf(S, left)); } await w(2600);
     await trail(S, w, ['music', 'bird'], 'bird', { hold: [/^what.s he saying$/, /^that this block is taken/, /^does he have a girl$/, /^save him for me$/, /^saved, with his song/] });
-    S.tick('0:42', 1); const notes = ['cheer', 'birdie'].flatMap(n => all(n)); notes.forEach(n => { n.style.opacity = 0.4; }); await w(1500);
-    await S.say(w, 'what\u2019s he saying'); await w(150); await S.say(w);
-    // his song goes round, and each note lights as he sings it
-    const SONG = 3600; notes.forEach((n, i) => loop(S, n, [{ opacity: 0.4 }, { opacity: 0.4, offset: Math.max(0.001, i * 0.15) }, { opacity: 1, offset: i * 0.15 + 0.03 }, { opacity: 1, offset: i * 0.15 + 0.12 }, { opacity: 0.4, offset: i * 0.15 + 0.24 }, { opacity: 0.4 }], SONG));
-    const wave = named(S.root, 'his song'), svg = [...(all('his song')[0] || wave).querySelectorAll('svg')].pop(); if (svg) loop(S, svg, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', offset: 0.78 }, { clipPath: 'inset(0 0% 0 0)' }], SONG);
-    await w(3700); S.queue = S.queue.slice(-2); await S.say(w, 'save him for me'); await w(150); await S.say(w); flash(named(S.root, 'cardinal')); await w(2000);
-    await trail(S, w, ['music', 'clothes'], 'music', BEAT); cue(); S.rest(); await w(300);
+    S.tick('0:42', 1); listen(); await w(4200);
+    await S.say(w, 'what\u2019s he saying'); await w(300); await S.say(w, null, ['listening', 'matching his song']); await w(6400);
+    S.queue = S.queue.slice(-2); await S.say(w, 'save him for me'); await w(300); await S.say(w, null, ['saving his song']); flash(named(S.root, 'cardinal')); await w(3000);
+    await trail(S, w, ['music', 'clothes'], 'music', BEAT); cue(); await w(600);
   });
 }
 
 // 11 slide 5.2: one moment leads into the next. the brief, keep going, the shoe in 3d, the shoe on its own
 { const o = productSlide(10); const S = o.S; o.keys = ['briefB', 'briefC', 'briefD', 'slipon', 'buy'];
-  caption(o, { briefB: 'Claude Sonnet 5.5 writes the brief + GPT Image 2.5 draws the shoe', briefD: 'GPT Image 2.5 draws the shoe + TRELLIS.2 turns it into 3D', slipon: 'GPT Image 2.5 draws the shoe + TRELLIS.2 turns it into 3D', buy: 'Claude Sonnet 5.5 shops four suppliers in a cloud browser + a virtual card stops at $250' });
-  const drawn = () => [...S.root.children].filter(c => /^pill/.test(c.getAttribute('layer-name') || '') || (c.tagName.toLowerCase() === 'svg' && _px(c.style.width) === 648));
+  caption(o, { briefB: 'Claude Sonnet 5.5 writes the brief + GPT Image 2.5 draws the shoe', briefD: 'Hunyuan3D turns the drawing into a model + Blender cleans & lights it', slipon: 'Hunyuan3D turns the drawing into a model + Blender cleans & lights it', mats: 'Blender measures the model + Claude Sonnet 5.5 works out what ten pairs take', buy: 'a cloud browser shops four suppliers + Gemini Embedding 2 matches materials + a virtual card stops at $250' });
+  const drawn = () => [...S.root.children].filter(c => /^pill/.test(c.getAttribute('layer-name') || '') || (c.tagName.toLowerCase() === 'svg' && +c.getAttribute('width') === 648));
   const measure = (on, now) => { const t = S.find('measures'), sw = t && t.nextElementSibling, k = sw && sw.firstElementChild; if (!k) return; [sw, k].forEach(e => { e.style.transition = now ? 'none' : 'background-color 200ms, translate 200ms ' + EASE.water; }); sw.style.backgroundColor = on ? '#ABD5A0' : '#FFFFFF2E'; k.style.translate = on ? '0 0' : '-16px 0';
     drawn().forEach((e, i) => { if (now) { e.getAnimations().forEach(a => { if (!a.animationName) a.cancel(); }); e.style.visibility = 'hidden'; return; } e.style.visibility = ''; if (asleep()) return; if (e.tagName.toLowerCase() === 'svg') e.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }], { duration: 620, easing: EASE.water }); else arriveEl(e, 220 + i * 70, { ms: 300 }); }); };
   const part = () => { const h = S.find('EVA foam, one pour'); if (h) { retext(h.previousElementSibling, 'knit insert'); retext(h, 'recycled knit, 1.2 mm'); } const a = named(S.root, 'pill \u00b7 knit'), b = named(S.root, 'pill \u00b7 shell'); if (a) { a.style.transition = 'background-color 200ms, opacity 200ms'; a.style.backgroundColor = '#E9E9EB'; a.firstElementChild.style.color = '#1B242C'; } if (b) b.style.opacity = 0.45; };
+  // what ten pairs take. the shoe steps aside, and each thing it is made of is listed beside it, first what it needs, then where it comes from
+  const MATS = [['eva foam', '8.2 lb', 'fábrica lima', '$81'], ['recycled knit', '1.4 yd', 'tecelagem norte', '$34'], ['rubber soles', '10 pairs', 'borracha sul', '$26'], ['footbeds', '10 pairs', 'fábrica lima', '$29'], ['glue', '1 jar', 'fábrica lima', '$8'], ['box & tissue', '10', 'caixas douro', '$12']];
+  const needs = () => { const R0 = S.root, shoe = [...R0.children].filter(c => /^(model|floor shadow|measures|pill)/.test(c.getAttribute('layer-name') || '')); S.onkey('mats');
+    shoe.forEach(e => { const n = e.getAttribute('layer-name'); if (/^(measures|pill)/.test(n)) return void recedeEl(e, () => { e.style.visibility = 'hidden'; }, { ms: 500 }); e.classList.remove('bf', 'bs'); const b = S.box(e), k = 0.7, X = 606, Y = 180; e.style.transformOrigin = '0 0'; e.animate([{ transform: 'none' }, { transform: 'translate(' + (X + (b.x - 776) * k - b.x) + 'px,' + (Y + (b.y - 127) * k - b.y) + 'px) scale(' + k + ')' }], { duration: 1200, easing: EASE.camera, fill: 'forwards' }); });
+    const pic = parseBoard('buy'), cart = named(pic, 'the cart'), P = MATS.map(m => { const t = [...cart.querySelectorAll('div')].find(d => !d.children.length && d.textContent.trim().replace(/&/g, '&') === m[0]); let n = t; while (n && n !== cart && !n.querySelector('[style*="url("]')) n = n.parentNode; return n && n.querySelector('[style*="url("]'); });
+    const L = el('div', 'mats', R0); L.setAttribute('layer-name', 'what it takes'); Object.assign(L.style, { position: 'absolute', left: '1296px', top: '236px', width: '548px', zIndex: 30, display: 'flex', flexDirection: 'column', font: '600 19px/26px "Inter", system-ui, sans-serif', color: '#fff' });
+    const h = el('div', '', L); Object.assign(h.style, { display: 'flex', justifyContent: 'space-between', padding: '0 4px 14px', fontSize: '24px', lineHeight: '32px' }); h.innerHTML = '<span>for ten pairs</span><span class="sum" style="opacity:.75">6 things</span>';
+    const rows = MATS.map((m, i) => { const e = el('div', '', L); Object.assign(e.style, { display: 'flex', alignItems: 'center', gap: '18px', height: '92px' }); e.innerHTML = '<div class="im" style="width:76px;height:76px;flex-shrink:0;position:relative"></div><div style="flex:1"><div>' + m[0].replace('&', '&amp;') + '</div><div class="from" style="opacity:.75;font-size:16px;line-height:22px;font-weight:500">' + m[1] + '</div></div><div class="cost" style="width:92px;text-align:right;display:flex;justify-content:flex-end"></div>'; if (P[i]) { const q = P[i].cloneNode(true), k = 76 / Math.max(_px(q.style.width) || 40, _px(q.style.height) || 40); Object.assign(q.style, { position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: 'scale(' + k + ')', backgroundColor: 'transparent' }); e.firstElementChild.appendChild(q); } return e; });
+    arriveEl(h, 500, { ms: 900, ease: EASE.soft }); rows.forEach((e, i) => arriveEl(e, 700 + i * 90, { ms: 900, ease: EASE.soft })); return { L, rows, h }; };
   runner(o, async w => {
-    await S.open('briefB'); await w(2200);
-    await S.keepGoing(w, null, 2, 'briefD'); measure(false, true); await w(1100);
+    await S.open('briefB'); await w(3800);
+    { await S.keepGoing(w, null, 2, 'briefD'); measure(false, true); const shoe = named(S.root, 'model \u00b7 slip-on'), sh = named(S.root, 'floor shadow \u00b7 the shoe'); await S.making([shoe], ['turning your drawing into a model', 'cleaning the mesh', 'lighting it'], { bare: true, ms: 4200, up: 1300 })(w); if (sh) arriveEl(sh, 0, { ms: 900 }); } await w(1700);
     // the measures go on, and the lines draw themselves around the shoe
-    await S.press(w, 'measures'); measure(true); await w(1700);
+    await S.press(w, 'measures'); measure(true); await w(2700);
     // the insert is picked, and the panel turns to what the insert is made of
-    await S.press(w, 'knit insert'); swapLook(rowOf(S, 'shell'), rowOf(S, 'knit insert')); part(); await w(1700);
-    await S.press(w, [1197, 309]); await S.to('slipon'); await w(2100);
-    // then everything it takes to make ten pairs, bought in the same conversation
-    S.lend('buy', [/^what do i need to buy$/, /^everything in your brief/]); await S.say(w, 'what do i need to buy'); await w(100);
+    await S.press(w, 'knit insert'); swapLook(rowOf(S, 'shell'), rowOf(S, 'knit insert')); part(); await w(2700);
+    await S.press(w, [1197, 309]); await S.to('slipon'); await w(2600);
+    // first what it takes to make ten pairs, checked against the model, and only then the shopping
+    S.lend('buy', [/^what do i need to buy$/, /^everything in your brief/]); { const q = S.queue[0], t = q && q.atoms.map(a => a.part || a.row).map(n => [n, ...n.querySelectorAll('*')].find(x => !x.children.length && /^what do i need to buy$/.test(x.textContent.trim()))).find(Boolean); if (t) t.textContent = 'what do i need for ten pairs'; }
+    await S.say(w, 'what do i need for ten pairs'); await w(300); const held = S.queue; S.queue = []; { const row = await S.work(w, ['measuring the model', 'reading your brief']); if (row) row.remove(); } const N = needs(); await w(4600);
+    // then north goes and finds each one
+    await S.type(w, 'find these for me'); { const l = S.R.thread, y = l && [...l.querySelectorAll('div')].reverse().find(d => d.style.alignSelf === 'end' && d.textContent.trim()); if (y) { const c = y.cloneNode(true); const t = [c, ...c.querySelectorAll('*')].find(x => !x.children.length); t.textContent = 'find these for me'; l.appendChild(c); arriveEl(c, 0, { ms: 480 }); } }
+    await w(500); const work = S.work(w, ['searching four suppliers', 'matching each material', 'comparing prices', 'adding up shipping'], 6400);
+    for (let i = 0; i < N.rows.length; i++) { const c = N.rows[i].querySelector('.cost'), f = N.rows[i].querySelector('.from'); c.textContent = ''; c.appendChild(S.circle(24, 1100)); retext(f, i % 2 ? 'comparing' : 'searching'); await w(900); c.textContent = MATS[i][3]; c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: EASE.soft }); retext(f, MATS[i][1] + ' from ' + MATS[i][2]); }
+    { const row = await work; if (row) row.remove(); } retext(N.h.querySelector('.sum'), '$190 before shipping'); await w(2600);
+    recedeEl(N.L, () => N.L.remove(), { ms: 500 });
     await S.to('buy', { hold: [/^what do i need to buy$/, /^everything in your brief/, /^ok, keep it under/, /^it.s \$212/], skip: [/^what does one pair cost/, /^who's making them/, /^send it to her/, /^is there a cheaper knit/, /^add boxes too/, /^can it get there by friday/] });
-    const card = named(S.root, 'the card'), slot = named(S.root, 'the card, sliding out'), vcard = [...S.root.querySelectorAll('[layer-name="the card"]')][0] || card; if (vcard) { vcard.style.translate = '0 110%'; }
-    S.queue.shift(); await w(250); await S.say(w); await w(1500); await S.say(w, 'ok, keep it under $250'); await w(150); await S.say(w);
-    if (vcard) { vcard.style.translate = ''; if (!asleep()) vcard.animate([{ translate: '0 110%' }, { translate: '0 0' }], { duration: 520, easing: EASE.camera }); } await w(1500);
-    await S.press(w, 'place the order'); const done = S.find('place the order'); if (done) { retext(done, 'ordered'); lift(done.parentNode); } await w(2200);
-    await S.press(w, S.R.nav ? S.R.nav.children[0] : [1326, 141]); S.rest(); await S.to('briefB'); await w(300);
+    const card = named(S.root, 'the card'), vcard = [...S.root.querySelectorAll('[layer-name="the card"]')][0] || card; if (vcard) { vcard.style.translate = '0 110%'; }
+    S.queue.shift(); await w(700); await S.say(w, null, ['filling your cart']); await w(2400); await S.say(w, 'ok, keep it under $250'); await w(300); await S.say(w, null, ['adding shipping', 'making a card with a limit']);
+    if (vcard) { vcard.style.translate = ''; if (!asleep()) vcard.animate([{ translate: '0 110%' }, { translate: '0 0' }], { duration: 900, easing: EASE.camera }); } await w(2600);
+    await S.press(w, 'place the order'); const done = S.find('place the order'); if (done) { lift(done.parentNode); retext(done, 'ordering'); await w(1700); retext(done, 'ordered'); } await w(3000);
+    await S.press(w, S.R.nav ? S.R.nav.children[0] : [1326, 141]); await S.to('briefB'); await w(600);
   });
 }
 
@@ -592,22 +679,24 @@ const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.k
   o.reset = () => { capReset(); PG.forEach(hide); show(o.lap); show(o.lap.shadow); PH.forEach((p, i) => p.clear(keys[i])); };
   // nia is placing her lamp: it moves through the room under her cursor and settles where she leaves it
   const placeLamp = () => { const tag = S.root.querySelector('[layer-name="nia"]'), piece = tag && tag.parentNode;
-    if (!piece) return; piece._still = true;
-    piece.animate([{ transform: 'translate(-250px, -40px)' }, { transform: 'translate(-250px, -40px)', offset: 0.08 }, { transform: 'translate(-120px, 26px)', offset: 0.4, easing: EASE.water }, { transform: 'translate(-120px, 26px)', offset: 0.5 }, { transform: 'translate(0px, 0px)', offset: 0.86, easing: EASE.water }, { transform: 'translate(0px, 0px)' }], { duration: 4600, easing: EASE.water, fill: 'backwards' }); };
+    if (!piece) return; const from = piece._from || 'translate(210px, 30px)'; piece.style.transform = ''; if (asleep()) return;
+    piece.animate([{ transform: from }, { transform: 'translate(96px, -22px)', offset: 0.42 }, { transform: 'translate(0px, 0px)' }], { duration: 3400, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'backwards' }); };
+  // until she moves it, the lamp waits at the side of the photo, where it was dropped in
+  const waitLamp = () => { const tag = S.root && S.root.querySelector('[layer-name="nia"]'), piece = tag && tag.parentNode; if (!piece) return; piece._still = true; piece._from = 'translate(' + 210 + 'px, 30px)'; piece.style.transform = piece._from; };
   runner(o, async w => {
-    if (!PG[0]._off) { PG.forEach(g => away(g)); await w(280); PH.forEach((p, i) => p.clear(keys[i])); back(o.lap); back(o.lap.shadow, 60); S.onkey('listing'); back(cap, 200); await w(280); }
-    await S.open('listing', { hold: [/^they're showing it saturday at 11/, /^saturday at 11/] }); await w(1500); await S.say(w); await w(700); await S.say(w); await w(1100);
+    if (!PG[0]._off) { PG.forEach(g => away(g)); await w(400); PH.forEach((p, i) => p.clear(keys[i])); S.clear('listing'); back(o.lap); back(o.lap.shadow, 0); S.onkey('listing'); back(cap, 200); await w(500); }
+    await S.open('listing', { hold: [/^they're showing it saturday at 11/, /^saturday at 11/] }); await w(2600); await S.say(w, null, ['checking when it is open']); await w(1500); await S.say(w, null, false); await w(2000);
     await S.keepGoing(w, [['cal', 'ask for saturday at 11'], ['star', 'star lincoln place'], ['chair', 'put our furniture in the room']], 2, 'room', { drop: [/^saturday at 11/], hold: [/^and my chair by the window$/, /^it fits there/, /^my paper lamp next to your chair$/, /^between the chair and the plant/] });
-    await w(700); await S.say(w, 'and my chair by the window'); await w(200); await S.say(w); await w(500);
-    placeLamp(); await S.say(w); await w(3000); await S.say(w); await w(2200);
-    away(o.lap); away(o.lap.shadow); away(cap); await w(280); S.park();
-    PG.forEach((g, i) => back(g, Math.floor(i / 2) * 70)); await w(240);
-    PH.forEach((p, i) => p.set(keys[i], true)); await w(1300);
+    waitLamp(); await S.making(named(S.root, 'the room'), ['measuring the room', 'bringing your furniture in', 'matching the light'], { ms: 4200, up: 1300 })(w);
+    await w(1200); await S.say(w, 'and my chair by the window'); await w(300); await S.say(w, null, ['measuring the space']); await w(1500);
+    await S.say(w, null, false); await w(700); placeLamp(); await w(3000); await S.say(w, null, ['checking what it blocks']); await w(3200);
+    away(o.lap); away(o.lap.shadow); away(cap); await w(400); S.park();
+    PH.forEach((p, i) => p.set(keys[i], false)); inStep(); PG.forEach(g => back(g, 0)); await w(2400);
     // sam waters the fig, and the plan on nia's phone knows it. nia adds a dozen eggs, and sam places the order
-    await PH[0].press(w, 'Water'); lift(PH[0].find('Water').parentNode); retext(PH[0].find('Water'), 'watered'); { const b = PH[0].find('2 days overdue'); if (b) { b.parentNode.style.transition = 'background-color 260ms'; b.parentNode.style.backgroundColor = '#5F8F63'; retext(b, 'next on sunday'); } } await w(320);
-    { const q = PH[1], dot = q.root && named(q.root, 'live cue'), t = q.find('water two cups, slowly'), sel = q.root && named(q.root, 'soft selection'); if (dot) dot.style.backgroundColor = '#ABD5A0'; if (dot && dot.firstElementChild) dot.firstElementChild.style.backgroundColor = '#ABD5A0'; retext(q.find("it's thirsty"), 'it just had two cups'); if (sel) { sel.style.backgroundColor = '#ABD5A0'; sel.innerHTML = '<svg viewBox="0 0 22 22" width="22" height="22"><path d="M6.5 11.4l3 3 6-6.4" fill="none" stroke="#1B242C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'; arriveEl(sel, 0, { ms: 260 }); } if (t) flash(t.parentNode); } await w(1300);
-    await PH[3].press(w, [371, 620]); { const n = PH[3].find(/^2$/); if (n) retext(n, '3'); retext(PH[3].find('$11.98'), '$17.97'); retext(PH[3].find(/^total \$59.74$/), 'total $65.73'); } await w(1200);
-    await PH[2].press(w, 'place the order'); { const b = PH[2].find('place the order'); if (b) { lift(b.parentNode); retext(b, 'ordered'); } } await w(2600);
+    await PH[0].press(w, 'Water'); lift(PH[0].find('Water').parentNode); retext(PH[0].find('Water'), 'watered'); { const b = PH[0].find('2 days overdue'); if (b) { b.parentNode.style.transition = 'background-color 260ms'; b.parentNode.style.backgroundColor = '#5F8F63'; retext(b, 'next on sunday'); } } await w(700);
+    { const q = PH[1], dot = q.root && named(q.root, 'live cue'), t = q.find('water two cups, slowly'), sel = q.root && named(q.root, 'soft selection'); if (dot) dot.style.backgroundColor = '#ABD5A0'; if (dot && dot.firstElementChild) dot.firstElementChild.style.backgroundColor = '#ABD5A0'; retext(q.find("it's thirsty"), 'it just had two cups'); if (sel) { sel.style.backgroundColor = '#ABD5A0'; sel.innerHTML = '<svg viewBox="0 0 22 22" width="22" height="22"><path d="M6.5 11.4l3 3 6-6.4" fill="none" stroke="#1B242C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'; arriveEl(sel, 0, { ms: 260 }); } if (t) flash(t.parentNode); } await w(2400);
+    await PH[3].press(w, [371, 620]); { const n = PH[3].find(/^2$/); if (n) retext(n, '3'); retext(PH[3].find('$11.98'), '$17.97'); retext(PH[3].find(/^total \$59.74$/), 'total $65.73'); } await w(2200);
+    await PH[2].press(w, 'place the order'); { const b = PH[2].find('place the order'); if (b) { lift(b.parentNode); retext(b, 'ordering'); await w(1600); retext(b, 'ordered'); } } await w(3600);
   });
 }
 
@@ -616,14 +705,17 @@ const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.k
 { const o = slide(21), R = o.root;
   const mac = (name, n) => { const scr = named(R, name), g = floatUp(o, [scr, named(R, 'mac outline, lid', n), named(R, 'mac outline, base', n)], named(R, 'floor bar', n), AMP.device); g.media = scr; return g; };
   const old = mac('screen, today', 0), lap = mac('screen, northstar', 1), D = live(old.media, 1920, 1080), L = live(lap.media, 1920, 1080);
-  o.S = L; o.cam = lap; o.keys = ['j1', 'j3', 'j2']; o.assets = [...BD.desk.assets]; o.films = ['movie_loop'];
+  o.S = L; o.cam = lap; o.keys = ['home0', 'home', 'j1', 'j3', 'j2']; o.assets = [...BD.desk.assets]; o.films = ['movie_loop'];
   [...R.children].forEach(c => { if (/^22px/.test(c.style.fontSize)) c.classList.add('cap'); });
+  // under his northstar, what is at work on each screen
+  const CAP = { home0: 'BGE-M3 embeddings find the path he was on', home: 'BGE-M3 embeddings find the path he was on', j1: 'a cloud browser finds the job + Claude Sonnet 5.5 scores the fit', j3: 'Claude Sonnet 5.5 edits his resume + Gemini 4 Neon checks the page', j2: 'his mail updates every application + Claude Sonnet 5.5 sums it up' }, capL = [...R.children].find(c => /^a cloud browser finds the job/.test(c.textContent.trim()));
+  let capNow = ''; L.onkey = k => { const t = CAP[k]; if (!t || !capL || t === capNow) return; const first = !capNow; capNow = t; if (first || asleep() || shown !== o) { capL.textContent = t; return; } recedeEl(capL, () => { capL.getAnimations().forEach(a => a.cancel()); capL.textContent = capNow; arriveEl(capL, 40, { ms: 700, blur: 3 }); }, { ms: 380, blur: 3 }); };
   // the laptop he was just on crosses to the right first, and then the old desktop comes up in the place it left
   const said6 = [...R.children].find(c => /^6 apps/.test(c.textContent.trim())); o.own = new Set([...old.children, old.shadow, said6]);
   o.enter.push(() => { if (STILL || asleep()) return; arriveEl(old, 460, { ms: 700, blur: 6 }); arriveEl(old.shadow, 460, { ms: 700, plain: true }); arriveEl(said6, 620, { ms: 600, blur: 3 }); });
   // his cursor on the old desktop is an ordinary arrow
-  const cur = el('div', 'abs', D.el); cur.innerHTML = '<svg width="46" height="58" viewBox="0 0 23 29"><path d="M2 1.6v21.2l5-4.7 3.2 7.6 3.9-1.7-3.2-7.4h6.9z" fill="#111" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>'; Object.assign(cur.style, { left: 0, top: 0, zIndex: 999, transition: 'translate 340ms ' + EASE.water });
-  let z = 10, at0 = [980, 700]; const go = async (w, x, y) => { cur.style.translate = x + 'px ' + y + 'px'; at0 = [x, y]; await w(400); };
+  const cur = el('div', 'abs', D.el); cur.innerHTML = '<svg width="46" height="58" viewBox="0 0 23 29"><path d="M2 1.6v21.2l5-4.7 3.2 7.6 3.9-1.7-3.2-7.4h6.9z" fill="#111" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>'; Object.assign(cur.style, { left: 0, top: 0, zIndex: 999, transition: 'translate 620ms ' + EASE.water });
+  let z = 10, at0 = [980, 700]; const go = async (w, x, y) => { cur.style.translate = x + 'px ' + y + 'px'; at0 = [x, y]; await w(560); };
   // things on this desktop snap open the way they do on any computer
   const pop = (e, d) => { if (!e) return; e.style.visibility = ''; if (!asleep()) e.animate([{ opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1 }], { duration: 200, delay: d || 0, easing: EASE.settle, fill: 'backwards' }); };
   const front = e => { e.style.zIndex = ++z; };
@@ -642,14 +734,29 @@ const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.k
     put(a, m); a.children[2].textContent = 'now'; pop(a); const q = D.badges[turn++ % D.badges.length]; if (q) { q.n += 1 + (turn % 3); q.t.textContent = q.n > 99 ? '99+' : q.n; if (!asleep()) q.b.animate([{ scale: 1.35 }, { scale: 1 }], { duration: 240, easing: EASE.settle }); } };
   const rect = e => D.box(e), dock = n => { const e = exact('dock') && [...exact('dock').children].find(c => c.getAttribute('layer-name') === n); if (!e) return [960, 1030]; const b = rect(e); return [b.x + b.w / 2, b.y + b.h / 2]; };
   o.reset = () => { D.clear('desk'); cur.style.translate = '980px 700px'; };
+  // looking for one thing on this desktop: a search that finds it everywhere, and nothing that says which one is right
+  const FIND = [['lumen resume', '31 results', [['resume FINAL 2.pdf', 'downloads, nov 3'], ['resume lumen USE THIS.docx', 'desktop, nov 14'], ['Avery James Resume', 'docs, edited today'], ['resume (4).pdf', 'downloads, nov 9'], ['re: your resume', 'mail, nov 12'], ['resume help 2', 'ai chat, yesterday']], 0, 'the resume', 'resume FINAL 2.pdf'],
+    ['did lumen write back', '14 results', [['your application is incomplete', 'mail, nov 13'], ['lumen??', 'notes, nov 6'], ['lumen health', 'sheets, row 3, saved'], ['re: re: next steps', 'mail, brightline, nov 11'], ['call lumen', 'reminders, 2 days late'], ['lumen', 'messages, mom, nov 10']], 2, 'the tracker', 'job applications FINAL v3']];
+  const hunt = async (w, [q, n, rows, pick, win, title]) => { const f = el('div', 'abs', D.root); Object.assign(f.style, { left: '560px', top: '196px', width: '800px', zIndex: 940, borderRadius: '26px', background: '#F4F5F7F5', boxShadow: '0 40px 90px #00000059, 0 0 0 1px #00000014', font: '500 22px/28px "Inter", system-ui, sans-serif', color: '#1A1C1F', overflow: 'hidden' });
+    f.innerHTML = '<div style="display:flex;align-items:center;gap:18px;height:84px;padding:0 28px"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#6B6F76" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><div class="q" style="font-size:30px;line-height:38px"></div><div class="n" style="margin-left:auto;color:#7A7F87;font-size:20px"></div></div><div class="l" style="border-top:1px solid #0000001A;padding:10px;display:none"></div>'; pop(f);
+    const Q = f.querySelector('.q'), L2 = f.querySelector('.l'); await w(450); for (const c of q) { Q.textContent += c; await w(52 + Math.random() * 46); } await w(700); f.querySelector('.n').textContent = n; L2.style.display = '';
+    const items = rows.map(([a, b], i) => { const e = el('div', '', L2); Object.assign(e.style, { display: 'flex', justifyContent: 'space-between', alignItems: 'center', height: '62px', padding: '0 20px', borderRadius: '14px', background: i ? '' : '#DDE3EB' }); const x = el('div', '', e), y = el('div', '', e); x.textContent = a; y.textContent = b; y.style.color = '#7A7F87'; y.style.fontSize = '19px'; if (!asleep()) e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: i * 90, fill: 'backwards' }); return e; }); await w(1300);
+    // he reads down the list and settles for one
+    for (const i of [1, 3, pick]) { items.forEach((e, k) => { e.style.background = k === i ? '#DDE3EB' : ''; }); const b = rect(items[i]); await go(w, b.x + 220, b.y + 34); await w(520); }
+    f.remove(); const e = exact(win), t = [...e.querySelectorAll('div')].find(d => !d.children.length && d.textContent.trim().length > 4); if (t) t.textContent = title; front(e); pop(e); ring(); await w(1900); };
   runner(o, async w => {
-    setup(); said = 0; turn = 0; await w(1000);
+    setup(); said = 0; turn = 0; await w(1800);
     let f = 1; const file = () => { if (f < FILES.length) { const [n, i] = FILES[f++]; pop(exact(n, i)); } };
-    for (let i = 0; i < WIN.length; i++) { const [n, app] = WIN[i], [x, y] = dock(app); await go(w, x, y); const e = exact(n); front(e); pop(e); if (n === 'the film') { const p = pics(e)[0]; putFilm(p, 'movie_loop'); } await w(i < 2 ? 480 : 260); if (i % 2) ring(); if (i > 0) file(); await w(180); }
-    // from here on he only moves between them: the one he needs is always under another
-    const ORDER = [0, 3, 1, 2, 5, 0, 4, 1, 3, 2]; for (let i = 0; ; i++) { const e = exact(WIN[ORDER[i % ORDER.length]][0]), b = rect(e), top = i % 2 ? 0.12 : 0.88; await go(w, b.x + b.w * (i % 3 === 0 ? 0.14 : i % 3 === 1 ? 0.86 : 0.5), b.y + b.h * top); front(e); await w(420); if (i % 2 === 0) ring(); if (i % 4 === 1) file(); await w(560); }
+    for (let i = 0; i < WIN.length; i++) { const [n, app] = WIN[i], [x, y] = dock(app); await go(w, x, y); const e = exact(n); front(e); pop(e); if (n === 'the film') { const p = pics(e)[0]; putFilm(p, 'movie_loop'); FILMS.start('movie_loop'); } await w(i < 2 ? 1100 : 760); if (i % 2) ring(); if (i > 0) file(); await w(420); }
+    // from here on he hunts for things, and what he needs is always under something else
+    const ORDER = [0, 3, 1, 2, 4, 5]; for (let i = 0; ; i++) { await w(500); await hunt(w, FIND[i % FIND.length]); for (let k = 0; k < 3; k++) { const e = exact(WIN[ORDER[(i * 3 + k) % ORDER.length]][0]), b = rect(e), top = k % 2 ? 0.12 : 0.88; await go(w, b.x + b.w * (k === 0 ? 0.14 : k === 1 ? 0.86 : 0.5), b.y + b.h * top); front(e); await w(700); if (k === 1) ring(); if (k === 2) file(); await w(620); } }
   });
-  runner(o, async w => { await L.open('j1', JOB); await jobSearch(L, w); await w(2200); await L.to('j1', Object.assign({ space: true }, JOB)); await w(500); });
+  // his northstar opens on home. he swipes up, his paths rise, and the job path takes him back to everything he was doing, in one place
+  const rise = async w => { const up = el('div', 'ripple', L.el); Object.assign(up.style, { left: '960px', top: '860px', borderColor: '#fff', backgroundColor: '#FFFFFF59' }); up.animate([{ translate: '0 0', opacity: 0, scale: 0.6 }, { translate: '0 -40px', opacity: 1, scale: 0.8, offset: 0.2 }, { translate: '0 -420px', opacity: 0, scale: 0.7 }], { duration: 900, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'both' }).onfinish = () => up.remove(); await w(240);
+    await L.to('home', { space: true, quick: true }); const W = [...L.root.children].filter(c => _px(c.style.top) > 150 && L.box(c).h > 200); W.forEach(c => { c.getAnimations().forEach(a => { if (!a.animationName) a.cancel(); }); const row = Math.round((L.box(c).y - 175) / 290); c.animate([{ translate: '0 ' + (560 + row * 60) + 'px', opacity: 0 }, { translate: '0 0', opacity: +getComputedStyle(c).opacity }], { duration: 1250, delay: row * 70, easing: 'cubic-bezier(.16,.8,.24,1)', fill: 'backwards' }); }); };
+  runner(o, async w => { capNow = capNow || ''; await L.open('home0'); await w(2600); await rise(w); await w(2600);
+    { const c = [...L.root.children].find(x => /a strong fit at lumen/.test(x.textContent)); await L.press(w, c ? [L.box(c).x + 150, L.box(c).y + 130] : [600, 300]); if (c && !asleep()) c.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.12)' }], { duration: 300, fill: 'forwards' }); } await w(350);
+    await L.to('j1', Object.assign({ space: true }, JOB)); await jobSearch(L, w); await w(3200); await L.to('home0', { space: true }); });
 }
 
 
@@ -685,9 +792,9 @@ const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.k
   // on the kiosk a mood is tapped and it turns on, and the count on the button goes up with it
   const mood = (label, n) => { const row = S.find(label) && S.find(label).parentNode, like = S.find('open to flirt') && S.find('open to flirt').parentNode; if (!row || !like) return; row.style.transition = 'background-color 200ms, border-color 200ms'; ['backgroundColor', 'borderColor', 'border', 'boxShadow', 'outline'].forEach(k => { if (like.style[k]) row.style[k] = like.style[k]; }); const c = like.lastElementChild.cloneNode(true); row.appendChild(c); c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); retext(S.find(/^next . \d selected$/), 'next \u00b7 ' + n + ' selected'); };
   runner(o, async w => {
-    await S.open('usm'); dressUsm(); { const t0 = DK.t; await w(1000); while (FILMS.time('usm') < 8.9 && DK.t - t0 < 10500) await w(60); }
-    await trail(S, w, K, 'jordan'); dressJordan(); await w(12500);
-    await trail(S, w, K, 'feed'); await w(1200); await S.press(w, 'down to meet people'); mood('down to meet people', 3); await w(900); await S.press(w, 'ready to turn up'); mood('ready to turn up', 4); await w(1900);
+    await S.open('usm'); dressUsm(); { const t0 = DK.t; await w(1600); while (FILMS.time('usm') < 9.2 && DK.t - t0 < 12000) await w(60); }
+    await trail(S, w, K, 'jordan'); dressJordan(); await w(11000);
+    await trail(S, w, K, 'feed'); await w(2000); await S.press(w, 'down to meet people'); mood('down to meet people', 3); await w(1600); await S.press(w, 'ready to turn up'); mood('ready to turn up', 4); await w(2600);
     await trail(S, w, K, 'usm'); await w(200);
   });
 }
@@ -707,34 +814,25 @@ const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.k
     [...two[2].children].forEach((c, i) => arriveEl(c, 960 + i * 240, { ms: 560, blur: 3 })); });
 }
 
-// 16 the market: the number climbs, the eight kinds of app it was spent on arrive, and then each one comes forward in turn
-{ const o = slide(22), R = o.root, labels = [...R.querySelectorAll('[layer-name^="label"]')], screens = [...R.querySelectorAll('[layer-name^="screen"]')], bars = [...R.children].filter(c => c.getAttribute('layer-name') === 'floor bar'), num = named(R, 'the number'), head = named(R, 'text · headline');
-  const G = labels.map((l, i) => floatUp(o, [l, screens[i]], i > 3 ? bars[i - 4] : null, AMP.device)); o.own = new Set([...labels, ...screens, ...bars]); let off = [];
-  G.forEach((g, i) => { g.style.transition = 'opacity 420ms ' + EASE.soft; labels[i].style.transition = 'color 420ms ' + EASE.soft; });
-  const light = n => { G.forEach((g, i) => { g.style.opacity = n < 0 || i === n ? 1 : 0.42; labels[i].style.color = i === n ? '#FFFFFF' : '#FFFFFFA6'; }); };
-  o.reset = () => { off.forEach(f => f()); off = []; num.textContent = '$86b'; light(-1); };
-  o.enter.push(() => { if (STILL || asleep()) return; num.style.display = 'inline-block'; num.style.minWidth = num.offsetWidth + 'px'; arriveEl(num, 90, { ms: 520, plain: true }); climb(num, 0, 86, 1500, v => '$' + Math.round(v) + 'b', off);
-    G.forEach((g, i) => { const d = 420 + (i % 4) * 110 + Math.floor(i / 4) * 260; arriveEl(g, d, { ms: 760, blur: 6 }); if (i > 3) arriveEl(bars[i - 4], d, { ms: 760, plain: true }); }); });
-  runner(o, async w => { await w(3600); for (let i = 0; i < 8; i++) { light(i); await w(1500); } light(-1); await w(5200); });
+// 16 the market: how big it is, how much of it northstar can do, and what a hundredth of that is worth, over the screens it would go to
+{ const o = slide(22), R = o.root, labels = [...R.querySelectorAll('[layer-name^="label"]')], screens = [...R.querySelectorAll('[layer-name^="screen"]')], bars = [...R.children].filter(c => c.getAttribute('layer-name') === 'floor bar'), nums = [...R.children].filter(c => /^(number|note|divider)/.test(c.getAttribute('layer-name') || ''));
+  const G = labels.map((l, i) => floatUp(o, [l, screens[i]], i > 3 ? bars[i - 4] : null, AMP.device)); o.own = new Set([...nums, ...labels, ...screens, ...bars]);
+  o.enter.push(() => { if (STILL || asleep()) return; nums.forEach(e => { const x = Math.round((_px(e.style.left) - 100) / 420); arriveEl(e, 420 + Math.max(0, x) * 150, { ms: 900, blur: 4, ease: EASE.soft }); });
+    G.forEach(g => arriveEl(g, 1300, { ms: 1100, blur: 5, ease: EASE.soft })); bars.forEach(b => arriveEl(b, 1300, { ms: 1100, plain: true })); });
 }
 
-// 17 business model: the line runs through the year, and what we earn from arrives as it reaches each date
-{ const o = slide(23), R = o.root, line = named(R, 'timeline'), dots = [0, 1, 2].map(i => named(R, 'marker', i)), dates = ['march 2027', 'fall 2027', 'summer 2028'].map(t => [...R.children].find(c => c.textContent.trim() === t)), bars = [0, 1, 2].map(i => named(R, 'floor bar', i));
+// 17 business model: three dates side by side, each with what we earn from by then, and a line between one and the next
+{ const o = slide(23), R = o.root, lines = [0, 1].map(i => named(R, 'divider', i)), dates = ['march 2027', 'fall 2027', 'summer 2028'].map(t => [...R.children].find(c => c.textContent.trim() === t)), bars = [0, 1, 2].map(i => named(R, 'floor bar', i));
   const cards = [['membership'], ['shopping', 'team plans'], ['partnerships', 'in path purchases']].map(l => l.map(n => named(R, n)));
   cards.forEach((c, i) => c.forEach((e, k) => floatUp(o, [e], k === c.length - 1 ? bars[i] : null, AMP.device)));
-  const tiers = ['starter', 'pro', 'max'].map(n => named(cards[0][0], n)); o.own = new Set([line, ...dots, ...dates, ...bars, ...cards.flat()]);
-  o.enter.push(() => { if (STILL || asleep()) return; const L0 = 420, LEN = 2300, reach = [0, 0.384 * LEN, 0.742 * LEN];
-    draw(line, 'inset(-40px 100% -40px -40px)', LEN, L0, 'linear');
-    reach.forEach((r, i) => { const d = L0 + r - (i ? 0 : 120); arriveEl(dots[i], d, { ms: 420, blur: 3 }); arriveEl(dates[i], d + 60, { ms: 520, blur: 3 }); arriveEl(bars[i], d + 200, { ms: 760, plain: true }); cards[i].forEach((c, k) => arriveEl(c, d + 180 + k * 160, { ms: 760, blur: 6 })); });
-    tiers.forEach((t, k) => arriveEl(t, L0 + 520 + k * 140, { ms: 520, blur: 3 })); });
+  o.own = new Set([...lines, ...dates, ...bars, ...cards.flat()]);
+  o.enter.push(() => { if (STILL || asleep()) return; [0, 1, 2].forEach(i => { const d = 480 + i * 620; if (i) draw(lines[i - 1], 'inset(-10px -10px 100% -10px)', 1000, d - 160, EASE.soft); arriveEl(dates[i], d, { ms: 800, blur: 3, ease: EASE.soft }); arriveEl(bars[i], d + 160, { ms: 1000, plain: true }); cards[i].forEach(c => arriveEl(c, d + 160, { ms: 1000, blur: 5, ease: EASE.soft })); }); });
 }
 
 // 15 latent space: the room on the screen is the room in the film beside it, cut for cut
 { const o = slide(14), R = o.root, lap = laptopOf(o), S = live(lap.media, 1920, 1080); o.keys = ['parents', 'sampler', 'chefs']; o.S = S; o.cam = lap;
   const inset = named(R, 'media · jordan brand'); R.appendChild(inset); Object.assign(inset.style, { left: '1491px', top: '706px' });
-  film(o, inset, 'latent'); floatUp(o, [inset], wide(R, 372), AMP.film);
-  const ck = follow('latent', 16.8);
-  o.enter.push(() => ck.reset());
+  const CREW = reel(o, inset, ['lat1', 'lat2', 'lat3']); floatUp(o, [inset], wide(R, 372), AMP.film); { const was = o.reset; o.reset = () => { if (was) was(); CREW.cut(0); }; }
   // the sampler plays pad 6: the playhead crosses its slice of the wave again and again, and the pad lights on each pass
   const playSampler = () => { const lbl = S.find(/^pad 6$/), wave = lbl && lbl.parentNode.parentNode; if (!wave) return;
     const head = [...wave.children].find(c => _px(c.style.width) === 2 && _px(c.style.height) > 200), slice = wave.children[0];
@@ -746,66 +844,65 @@ const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.k
       const bar = t.previousElementSibling && t.previousElementSibling.firstElementChild; if (bar && bar.style.width) { bar.style.transition = 'width 5200ms linear'; requestAnimationFrame(() => { bar.style.width = Math.min(100, (parseFloat(bar.style.width) || 60) + (/%/.test(bar.style.width) ? 14 : 22)) + (/%/.test(bar.style.width) ? '%' : 'px'); }); } }); };
   // what a tap on the kitchen board does: the dish is done, its bar gives way to a check, and the count at the top goes up
   const done = (name, at, n) => { const t = S.find(name), card = t && t.parentNode.parentNode.parentNode, like = S.find(/^done 2:05$/), pic = card && card.firstElementChild, tick = S.find('short rib') && S.find('short rib').parentNode.parentNode.parentNode.firstElementChild.firstElementChild; if (!card || !like) return;
-    const foot = card.lastElementChild.lastElementChild, new_ = like.parentNode.cloneNode(true); new_.lastElementChild.textContent = 'done ' + at; foot.replaceWith(new_); arriveEl(new_, 0, { ms: 260 }); if (tick) { const c = tick.cloneNode(true); if (getComputedStyle(pic).position === 'static') pic.style.position = 'relative'; pic.appendChild(c); arriveEl(c, 0, { ms: 260 }); } card.style.outline = card.style.border = 'none'; card.style.boxShadow = 'none'; flash(card);
-    const c = S.find(/^\d+ of 16 done$/), bar = c && c.previousElementSibling && c.previousElementSibling.firstElementChild; if (c) retext(c, n + ' of 16 done'); if (bar) { bar.style.transition = 'width 420ms ' + EASE.water; bar.style.width = n / 16 * 100 + '%'; } };
+    const foot = card.lastElementChild.lastElementChild, new_ = like.parentNode.cloneNode(true); new_.lastElementChild.textContent = 'done ' + at; foot.replaceWith(new_); arriveEl(new_, 0, { ms: 600 }); if (tick) { const c = tick.cloneNode(true); if (getComputedStyle(pic).position === 'static') pic.style.position = 'relative'; pic.appendChild(c); arriveEl(c, 0, { ms: 600 }); } card.style.outline = card.style.border = 'none'; card.style.boxShadow = 'none'; flash(card);
+    const c = S.find(/^\d+ of 16 done$/), bar = c && c.previousElementSibling && c.previousElementSibling.firstElementChild; if (c) retext(c, n + ' of 16 done'); if (bar) { bar.style.transition = 'width 900ms ' + EASE.water; bar.style.width = n / 16 * 100 + '%'; } };
   // yes goes to maya as his own message, the bottle is being given, and it joins the day's list
-  const giveBottle = () => { const yes = S.find('yes, give it now'); if (!yes) return; ['call me', 'try the giraffe first', 'reply to maya'].forEach(n => { const e = S.find(n), b = e && (n === 'reply to maya' ? e : e.parentNode); if (b) { b.style.transition = 'opacity 200ms'; b.style.opacity = 0; } });
+  const lineOf = pat => { const l = S.R && S.R.thread; return l && [...l.children].find(c => pat.test(c.textContent.trim())); };
+  const giveBottle = () => { const yes = S.find('yes, give it now'), mine = lineOf(/^maya has her today/), ask = yes && lineOf(/^reply to maya/); if (!yes) return;
+    if (mine && ask) S.rows((l, f) => { const m = mine.cloneNode(true), t = [...m.querySelectorAll('*'), m].find(n => !n.children.length && n.textContent.trim()); t.textContent = 'yes, give it now'; ask.replaceWith(m); f.push(m); });
     const due = S.find('due now'); if (due) { retext(due, 'giving now'); flash(due.parentNode); }
-    const first = rowOf(S, 'down for the long nap'), like = rowOf(S, 'bottle, all 4 oz'); if (first && like) { const list = first.parentNode, kids = [...list.children].slice([...list.children].indexOf(first)), y0 = kids.map(k => k.getBoundingClientRect().top), n = like.cloneNode(true), T1 = [...n.querySelectorAll('div')].filter(d => !d.children.length && d.textContent.trim()); if (T1[0]) T1[0].textContent = 'bottle, 4 oz'; if (T1.length > 1) T1[T1.length - 1].textContent = '2:32'; list.insertBefore(n, first); const q = S.el.getBoundingClientRect().width / S.bw; kids.forEach((k, i) => k.animate([{ translate: '0 ' + (y0[i] - k.getBoundingClientRect().top) / q + 'px' }, { translate: '0 0' }], { duration: 320, easing: EASE.water })); arriveEl(n, 120, { ms: 320 }); retext(S.find('5 updates'), '6 updates'); } };
+    const first = rowOf(S, 'down for the long nap'), like = rowOf(S, 'bottle, all 4 oz'); if (first && like) { const list = first.parentNode, kids = [...list.children].slice([...list.children].indexOf(first)), y0 = kids.map(k => k.getBoundingClientRect().top), n = like.cloneNode(true), T1 = [...n.querySelectorAll('div')].filter(d => !d.children.length && d.textContent.trim()); if (T1[0]) T1[0].textContent = 'bottle, 4 oz'; if (T1.length > 1) T1[T1.length - 1].textContent = '2:32'; list.insertBefore(n, first); const q = S.el.getBoundingClientRect().width / S.bw; kids.forEach((k, i) => k.animate([{ translate: '0 ' + (y0[i] - k.getBoundingClientRect().top) / q + 'px' }, { translate: '0 0' }], { duration: 760, easing: EASE.water })); arriveEl(n, 320, { ms: 760, ease: EASE.soft }); retext(S.find('5 updates'), '6 updates'); } };
   // in together the pads answer each other instead of taking turns
   const padAt = n => [...S.root.querySelectorAll('[layer-name^="pads "]')].filter(e => /^pads \d/.test(e.getAttribute('layer-name'))).flatMap(e => [...e.children])[n - 1];
   const hit = (n, every, off) => { const p = padAt(n); if (p) loop(S, p, [{ filter: 'brightness(1.28)' }, { filter: 'brightness(1)', offset: 0.5 }, { filter: 'brightness(1)' }], every, { delay: off || 0, easing: 'ease-out' }); };
-  // the screen turns as the film beside it turns, and every tap lands inside its own shot
+  // each room keeps its own shot of the people in it. the shot goes round for as long as their screen is up, and the two turn together
   const HER = { space: true, hold: [/^her last bottle was at 11:35/, /^reply to maya/] };
+  const room = async (key, i, opt) => { CREW.turn(i); await S.to(key, opt); };
   runner(o, async w => {
-    const until = async s => { while (ck.now() < s) await w(30); };
-    await S.open('parents', { hold: HER.hold });
-    await until(0.9); await S.say(w); await w(200); await S.say(w);
-    await until(3.0); await S.press(w, 'yes, give it now'); giveBottle();
-    await until(5.1); await S.to('sampler', { space: true }); playSampler();
-    await until(6.7); { const p = padAt(11); await S.press(w, p); const six = padAt(6); if (six) six.style.outlineColor = 'transparent'; p.style.outline = '3px solid #FFFFFF'; hit(11, 1600, 0); }
-    await until(8.3); await S.press(w, 'together'); swapLook(S.find('one at a time').parentNode, S.find('together').parentNode); [[3, 800, 0], [14, 1600, 400], [17, 800, 200], [20, 1600, 1200]].forEach(q => hit(...q));
-    await until(10.7); await S.to('chefs', { space: true }); runKitchen();
-    await until(12.4); await S.press(w, 'whole chickens'); done('whole chickens', '3:20', 10);
-    await until(14.0); await S.press(w, 'mirepoix'); done('mirepoix', '3:21', 11);
-    while (ck.now() > 11 && ck.now() < 16.3) await w(30);
-    await S.to('parents', HER);
-    while (ck.now() > 11) await w(30);
+    await S.open('parents', { hold: HER.hold }); await w(2400);
+    await S.say(w, null, ['checking her day']); await w(700); await S.say(w, null, false); await w(1900);
+    await S.press(w, 'yes, give it now'); giveBottle(); await w(2200);
+    // and maya answers
+    S.rows((l, f) => { const said = lineOf(/^she.s up already and fussing/), who = said && said.previousElementSibling; if (!said) return; const a = who.cloneNode(true), b = said.cloneNode(true); [...a.querySelectorAll('div')].filter(d => !d.children.length && /^\d/.test(d.textContent.trim())).forEach(d => { d.textContent = '2:32'; }); [...b.querySelectorAll('div'), b].find(d => !d.children.length).textContent = 'giving it to her now. she stopped fussing the second she saw it.'; l.append(a, b); f.push(a, b); }); await w(4200);
+    await room('sampler', 1, { space: true }); playSampler(); await w(3200);
+    { const p = padAt(11); await S.press(w, p); const six = padAt(6); [six, p].forEach(e => { if (e) e.style.transition = 'outline-color 300ms'; }); if (six) six.style.outlineColor = 'transparent'; p.style.outline = '3px solid #FFFFFF'; hit(11, 1600, 0); } await w(2800);
+    await S.press(w, 'together'); swapLook(S.find('one at a time').parentNode, S.find('together').parentNode); [[3, 1600, 0], [14, 1600, 400], [17, 1600, 800], [20, 1600, 1200]].forEach(q => hit(...q)); await w(4600);
+    await room('chefs', 2, { space: true }); runKitchen(); await w(3000);
+    await S.press(w, 'whole chickens'); done('whole chickens', '3:20', 10); await w(2800);
+    await S.press(w, 'mirepoix'); done('mirepoix', '3:21', 11); await w(4200);
+    await room('parents', 0, HER);
   });
 }
 
 // 16 film: storyboard, the shot list and the script, then the edit, each in step with its shot of the crew
 { const o = slide(15), R = o.root, lap = laptopOf(o), S = live(lap.media, 1920, 1080); o.keys = ['story', 'shoot', 'edit']; o.S = S; o.cam = lap;
   const k15 = kit(14), inset = named(k15, 'media · jordan brand'), fb = wide(k15, 372); R.appendChild(fb); R.appendChild(inset); Object.assign(inset.style, { left: '1491px', top: '711px', backgroundImage: 'none', backgroundColor: '#707176' });
-  film(o, inset, 'film'); o.films.push('call_ama', 'call_two', 'beach'); floatUp(o, [inset], fb, AMP.film);
-  const ck = follow('film', 16.8);
-  o.enter.push(() => ck.reset());
+  const CREW = reel(o, inset, ['flm1', 'flm2', 'flm3']); o.films.push('call_ama', 'call_two', 'beach'); floatUp(o, [inset], fb, AMP.film); { const was = o.reset; o.reset = () => { if (was) was(); CREW.cut(0); }; }
   // picking a frame in the list puts that frame up: its picture, its number and its name
-  const NOTES = { 6: ['the glass goes up to the light, and the picture turns up slowly', 'medium close', '50mm', 'slow push', 'over the bench', '0:20', 'by lamplight', 'the hiss of the lamp', 'mamadou: keep the lamp in the frame, so the glass is lit from behind'], 7: ['three streets in one take, with the tower always over his shoulder', 'wide', '35mm', 'handheld', 'walking pace', '0:16', 'just after dusk', 'his steps on wet brick', 'mamadou: i will walk backwards ahead of him, so leave the street clear'] };
+  const NOTES = { 3: ['the first copy comes off the press, and he reads it before the ink is dry', 'medium', '50mm', 'slow push', 'over his shoulder', '0:16', 'before dawn', 'the press coming to rest', 'mamadou: hold on his hands first, then come up to his face'], 7: ['three streets in one take, with the tower always over his shoulder', 'wide', '35mm', 'handheld', 'walking pace', '0:16', 'just after dusk', 'his steps on wet brick', 'mamadou: i will walk backwards ahead of him, so leave the street clear'] };
   const frame = (title, n) => { const t = S.find(title), row = t && rowOf(S, t); if (!row) return; const cur = (S._fr && S._fr.isConnected) ? S._fr : rowOf(S, 'memorial ame zion'), pic = pics(row)[0], view = S._vw && S._vw.isConnected ? S._vw : pics(S.root)[0]; S._fr = row; S._vw = view;
     if (cur && cur !== row) swapLook(cur, row);
-    if (pic && view) { const top = document.createElement('div'); Object.assign(top.style, { position: 'absolute', inset: '0', borderRadius: 'inherit', backgroundImage: pic.style.backgroundImage, backgroundSize: 'cover', backgroundPosition: '50%', zIndex: 0 }); const had = view.querySelectorAll(':scope > .pk'); top.className = 'pk'; view.insertBefore(top, had.length ? had[had.length - 1].nextSibling : view.firstChild); top.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 520, easing: EASE.settle }); }
+    if (pic && view) { const top = document.createElement('div'); Object.assign(top.style, { position: 'absolute', inset: '0', borderRadius: 'inherit', backgroundImage: pic.style.backgroundImage, backgroundSize: 'cover', backgroundPosition: '50%', zIndex: 0 }); const had = view.querySelectorAll(':scope > .pk'); top.className = 'pk'; view.insertBefore(top, had.length ? had[had.length - 1].nextSibling : view.firstChild); top.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1100, easing: EASE.soft }); }
     retext(S.find(/^3\.\d$/), '3.' + n); retext(S.find(/^\d of 9$/), n + ' of 9'); const head = S.find(/, from the street$/) || (S._head && S._head.isConnected ? S._head : null); if (head) { S._head = head; retext(head, title); }
     const N = NOTES[n], card = head && S._card && S._card[0].isConnected ? S._card : ['where douglass printed the first', 'wide', '35mm', 'static', 'sidewalk eye line', '0:22', 'sunday, after service', 'the choir through', 'mamadou: the 35'].map(q => { const all = [...S.root.querySelectorAll('div')].filter(e => !e.children.length && (/ /.test(q) ? e.textContent.trim().startsWith(q) : e.textContent.trim() === q)); return all[0]; });
     if (N && card.every(Boolean)) { S._card = card; card.forEach((e, i) => retext(e, N[i])); } };
+  const scene = async (key, i, opt) => { CREW.turn(i); await S.to(key, opt); };
   runner(o, async w => {
-    const until = async s => { while (ck.now() < s) await w(30); };
-    await S.open('story');
-    await until(1.2); await S.press(w, 'a plate held to the lamp'); frame('a plate held to the lamp', 6);
-    await until(3.1); await S.press(w, 'a walk past the tower'); frame('a walk past the tower', 7);
-    await until(5.1); await S.to('shoot');
+    await S.open('story'); await w(3000);
+    // the church, then the paper off the press, then the walk past the tower
+    await S.press(w, 'the north star, off the press'); frame('the north star, off the press', 3); await w(4200);
+    await S.press(w, 'a walk past the tower'); frame('a walk past the tower', 7); await w(4600);
+    await scene('shoot', 1); await w(2800);
     // the shot that was rolling is in the can, and the next one rolls
-    await until(7.0); { const a = rowOf(S, 'grandma as she starts to talk'), b = rowOf(S, "the grandson's finger to the sky"), tick = rowOf(S, 'grandma staring into the night sky'); await S.press(w, "the grandson's finger to the sky"); pickRow(a, b); if (a && b) { const roll = a.lastElementChild, next = b.lastElementChild; b.replaceChild(roll, next); if (tick) { const t = tick.lastElementChild.cloneNode(true); a.appendChild(t); arriveEl(t, 0, { ms: 260 }); } arriveEl(roll, 0, { ms: 260 }); } flash(S.find(/^Her GRANDSON/)); }
-    await until(8.9); await S.press(w, 'send to crew'); lift(S.find('send to crew').parentNode); retext(S.find('send to crew'), 'sent to 6');
-    await until(10.7); await S.to('edit');
+    { const a = rowOf(S, 'grandma as she starts to talk'), b = rowOf(S, "the grandson's finger to the sky"), tick = rowOf(S, 'grandma staring into the night sky'); await S.press(w, "the grandson's finger to the sky"); pickRow(a, b); if (a && b) { const roll = a.lastElementChild, next = b.lastElementChild; b.replaceChild(roll, next); if (tick) { const t = tick.lastElementChild.cloneNode(true); a.appendChild(t); arriveEl(t, 0, { ms: 260 }); } arriveEl(roll, 0, { ms: 260 }); } flash(S.find(/^Her GRANDSON/)); } await w(2800);
+    await S.press(w, 'send to crew'); lift(S.find('send to crew').parentNode); { const b = S.find('send to crew'); retext(b, 'sending'); await w(1500); retext(b, 'sent to 6'); } await w(3000);
+    await scene('edit', 2); await w(1800);
     // the edit plays: the playhead crosses the timeline and the clock runs
     const run = () => { const head = [...S.root.querySelectorAll('div')].filter(d => d.style.backgroundColor && /^(4|14)px$/.test(d.style.width) && d.style.position === 'absolute').slice(-2), now = S.find(/^0:16$/); let sec = 16; head.forEach(h => { h.style.transition = 'translate 1s linear'; }); const go = () => { sec = sec >= 59 ? 16 : sec + 1; if (now) now.firstChild.nodeValue = '0:' + String(sec).padStart(2, '0') + ' '; head.forEach(h => { h.style.translate = ((sec - 16) * 740 / 60) + 'px 0'; }); }; go(); S.every(go, 1000); };
-    await until(12.2); await S.press(w, [1071, 733]); run();
+    await S.press(w, [1071, 733]); run(); await w(3400);
     // sunday, a little warmer: the look on the shot changes as the slider moves
-    await until(14.0); { const n = S.find('\u22128'), row = n && n.parentNode, view = [...S.root.querySelectorAll('canvas.film')].find(c => FILMS.get('beach') && [...FILMS.get('beach').spots].some(q => q.c === c)), knob = n && row.nextElementSibling ? [...row.parentNode.querySelectorAll('div')].filter(d => _px(d.style.width) === _px(d.style.height) && _px(d.style.width) >= 12 && _px(d.style.width) <= 20 && /255/.test(d.style.backgroundColor)).pop() : null; if (n) { await S.press(w, knob || n); retext(n, '14'); if (knob) { knob.style.transition = 'translate 420ms ' + EASE.water; knob.style.translate = '34px 0'; } } if (view) { view.style.transition = 'filter 520ms ' + EASE.soft; view.style.filter = 'saturate(1.45) brightness(1.08)'; } }
-    while (ck.now() > 11 && ck.now() < 16.3) await w(30);
-    await S.to('story');
-    while (ck.now() > 11) await w(30);
+    { const n = S.find('\u22128'), row = n && n.parentNode, view = [...S.root.querySelectorAll('.film')].find(c => [...FILMS.get('beach').spots].some(q => q.c === c)), knob = n && row.nextElementSibling ? [...row.parentNode.querySelectorAll('div')].filter(d => _px(d.style.width) === _px(d.style.height) && _px(d.style.width) >= 12 && _px(d.style.width) <= 20 && /255/.test(d.style.backgroundColor)).pop() : null; if (n) { await S.press(w, knob || n); retext(n, '14'); if (knob) { knob.style.transition = 'translate 1100ms ' + EASE.water; knob.style.translate = '34px 0'; } } if (view) { view.style.transition = 'filter 1300ms ' + EASE.soft; view.style.filter = 'saturate(1.45) brightness(1.08)'; } } await w(4600);
+    await scene('story', 0); await w(400);
   });
 }
 
@@ -823,10 +920,10 @@ const trail = (S, w, keys, to, opt) => { const rest = keys.filter(k => k !== S.k
   floatUp(o, a, bars[0]); floatUp(o, b, bars[1]); o.own = new Set([...a, ...b, ...bars]);
   o.enter.push(() => { if (STILL || asleep()) return; [a, b].forEach((g, i) => { const d = 240 + i * 420; arriveEl(g[0], d, { ms: 700, blur: 5 }); arriveEl(bars[i], d, { ms: 700, plain: true }); arriveEl(g[1], d + 180, { ms: 900, blur: 8 }); read(g[2], d + 420, { word: 9, line: 70 }); }); });
 }
-// 22 the round: each line of the budget lands with its amount, and the total adds up last
+// 22 the round: each line of the budget comes up with its amount, and the total comes last
 { const o = slide(19), m = named(o.root, 'media · use of funds'), rows = [...m.children], tot = named(m, 'row · total'), amt = tot && [...tot.querySelectorAll('*')].find(e => !e.children.length && /^\$5/.test(e.textContent.trim())); floatUp(o, [m], wide(o.root, 899)); let off = [];
   o.reset = () => { off.forEach(f => f()); off = []; if (amt) amt.textContent = '$5.0m'; };
-  o.enter.push(() => { if (STILL || asleep()) return; rows.forEach((r, i) => arriveEl(r, 320 + i * 95, { ms: 560, blur: 3 })); if (amt) { amt.style.minWidth = amt.offsetWidth + 'px'; amt.style.textAlign = 'right'; amt.textContent = '$0.0m'; off.push(after(420, () => climb(amt, 0, 5, 320 + rows.length * 95 + 500, v => '$' + v.toFixed(1) + 'm', off))); } });
+  o.enter.push(() => { if (STILL || asleep()) return; rows.forEach((r, i) => arriveEl(r, 420 + i * 90, { ms: 800, blur: 3, ease: EASE.soft })); });
 }
 // 23 northstar
 stars(slide(20));
@@ -843,10 +940,7 @@ function fit() {
   Object.assign(RAIN.style, { top: oy + 'px', height: 820 * s + 'px' }); RAIN.width = Math.ceil(W / s); RAIN.height = 820;
 }
 function setSky(o) {
-  if (o.sky !== skyNow) { skyNow = o.sky; const l = el('div', '', SKY); l.style.backgroundImage = o.sky;
-    const under = () => { while (l.previousElementSibling) l.previousElementSibling.remove(); };
-    if (asleep()) under(); else l.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 850, easing: EASE.camera }).onfinish = under;
-    const cols = o.sky.match(/#[0-9A-Fa-f]{6,8}|rgba?\([^)]*\)/g) || ['#000']; SKT.style.backgroundColor = cols[0]; SKB.style.backgroundColor = cols[cols.length - 1]; }
+  if (o.sky !== skyNow) { const first = !skyNow; skyNow = o.sky; SKIES.turn(SKY, '', o.sky, first ? 0 : 3000, (top, ground) => { SKT.style.backgroundColor = top; SKB.style.backgroundColor = ground; }); }
   RAIN.style.opacity = o.rain ? 1 : 0; raining = !!o.rain;
 }
 // one clock for everything that floats, on every slide and inside every screen, so it all moves at one pace
@@ -861,7 +955,8 @@ let raining = false;
     for (const d of drops) { d.y += sy * d.v * dt; d.x += sx * d.v * dt / W; if (d.y > 830) { d.y = -30; d.x = Math.random(); } const x = d.x * W; g.globalAlpha = d.a * Math.max(0, 1 - d.y / 800); g.beginPath(); g.moveTo(x, d.y); g.lineTo(x + sx * d.len, d.y + sy * d.len); g.stroke(); } })(); }
 function warm(i) { const o = slides[i]; if (!o) return; (o.films || []).forEach(n => FILMS.load(n)); [...o.assets, ...o.keys.flatMap(k => BD[k] ? BD[k].assets : [])].forEach(u => { if (!warm.seen.has(u)) { warm.seen.add(u); const im = new Image(); im.src = u; } }); }
 warm.seen = new Set();
-setTimeout(async () => { const all = []; if (!LITE) slides.forEach((o, i) => all.push(i)); for (const i of all) { warm(i); await new Promise(r => setTimeout(r, 700)); } slides.forEach((o, i) => { const im = new Image(); im.src = 'thumbs/' + String(i + 1).padStart(2, '0') + '.webp?v=' + VER; }); }, 2500);
+// the rest of the deck loads quietly behind the slide being looked at, nearest first
+setTimeout(async () => { if (LITE) return; for (const i of slides.map((o, i) => i).sort((a, b) => Math.abs(a - cur) - Math.abs(b - cur))) { warm(i); await new Promise(r => setTimeout(r, 600)); } }, 2500);
 // the pieces a slide is made of, where they sit right now
 function piecesOf(o) {
   const out = [];
@@ -884,6 +979,12 @@ function travel(A, B) { if (asleep()) return; const g = B.g, [dx, dy, k] = g._t 
   if (A.s && B.s) { const a = A.s, b = B.s; g.shadow.animate([{ transform: 'translate(' + (a.x + a.w / 2 - b.x - b.w / 2) + 'px,' + (a.y + a.h / 2 - b.y - b.h / 2) + 'px) scale(' + a.w / b.w + ',1)' }, { transform: 'translate(0px,0px) scale(1,1)' }], t); } }
 // between two slides, whatever both hold in the same place stays exactly where it is. what the first slide has alone
 // recedes, the sky turns, and what is new comes in from depth, its words in the order they are read
+// a picture that stays where it is but turns to another film goes over to it softly: the last frame of the one before lies over the new
+// one and lifts away
+const filmIn = e => { for (const f of FILMS.all.values()) for (const s of f.spots) if (e.contains(s.c) && getComputedStyle(s.c).visibility !== 'hidden' && effOp(s.c, e) > 0.5) return s; return null; };
+const effOp = (e, top) => { let o = 1; while (e && e !== top) { o *= +getComputedStyle(e).opacity; e = e.parentElement; } return o; };
+function lastFrame(e) { const s = filmIn(e); if (!s) return null; const w = s.c.offsetWidth, h = s.c.offsetHeight, c = document.createElement('canvas'), v = s.v; c.width = w * 1.5; c.height = h * 1.5; c._film = s.f.name; c._r = getComputedStyle(s.c.parentElement).borderRadius;
+  if (!v || v.readyState < 2) return null; const k = Math.max(c.width / v.videoWidth, c.height / v.videoHeight), W = v.videoWidth * k, H = v.videoHeight * k; try { c.getContext('2d').drawImage(v, (c.width - W) / 2, (c.height - H) / 2, W, H); } catch (x) { return null; } return c; }
 function go(n) {
   n = Math.max(0, Math.min(slides.length - 1, n));
   if (n === cur) return;
@@ -892,17 +993,19 @@ function go(n) {
   cur = n;
   const a = shown, b = slides[cur]; setSky(b);
   // on the origin slides the words and the picture change together and quickly, one breath, with no empty beat between them
-  const quick = !!a && a !== b && [slides.indexOf(a), cur].some(i => i >= 1 && i <= 3), OUT = quick ? 200 : 260, WAIT = quick ? 200 : 240, IN = quick ? 380 : 620, STEP = quick ? 0 : 55;
-  ORIGIN.go(cur, !a || a === b ? 0 : quick ? 60 : 240);
+  const quick = !!a && a !== b && [slides.indexOf(a), cur].some(i => i >= 1 && i <= 3), OUT = quick ? 260 : 360, WAIT = quick ? 240 : 330, IN = quick ? 520 : 1000;
+  ORIGIN.go(cur, !a || a === b ? 0 : quick ? 60 : 330);
   // a screen starts from the sky of the first thing it shows
   if (b !== a && b.S && b.keys.length) b.S.clear(b.keys[0]);
   if (b.reset) b.reset();
+  // its films begin with the press itself, from their first frames, while the slide is still coming up
+  FILMS.coming = b.el; (b.films || []).slice().reverse().forEach(n => FILMS.load(n, true)); FILMS.sync();
   const own = p => b.own && (b.own.has(p.el) || (p.grp && b.own.has(p.grp)));
   const arrive = list => { const L = together(list.filter(p => !own(p))), words = L.filter(p => p.text && plainText(p.el)).sort((x, y) => x.y - y.y || x.x - y.x), rest = L.filter(p => !words.includes(p)).sort((x, y) => (x.text ? 0 : 1) - (y.text ? 0 : 1) || x.x - y.x);
     words.forEach((p, i) => read(p.el, i * 70, quick ? { word: 7, line: 40, ms: 380 } : null));
-    rest.forEach((p, i) => arriveEl(p.el, Math.min(i, 6) * STEP, { ms: IN, blur: quick ? 2 : 5, ease: EASE.settle, plain: LITE })); };
+    rest.forEach(p => arriveEl(p.el, p.text || quick || !words.length ? 0 : 420, { ms: IN, blur: quick ? 2 : 5, ease: EASE.soft, plain: LITE })); };
   const start = () => { b.enter.forEach(f => f()); };
-  if (!a || a === b) { b.el.classList.add('on'); inStep(); shown = b; FILMS.sync(); arrive(piecesOf(b)); start(); }
+  if (!a || a === b) { b.el.classList.add('on'); inStep(); shown = b; FILMS.coming = null; FILMS.sync(); arrive(piecesOf(b)); start(); }
   else {
     a.leave.forEach(f => f());
     const ca = camOf(a), PA = piecesOf(a);
@@ -915,21 +1018,20 @@ function go(n) {
     const screen = a.S && b.S && (glide || held.some(pb => pb.el.contains(b.S.el))); if (screen) a.S.park();
     pending = { b, undo };
     timer = setTimeout(() => {
-      pending = null; const from = glide ? camOf(a) : null; a.el.classList.remove('on'); b.el.style.opacity = ''; shown = b;
-      // the films of the slide that left stop, and this slide's open on their first frames
-      FILMS.quiet = performance.now() + (from ? 620 : quick ? 0 : 260); FILMS.sync();
+      pending = null; const from = glide ? camOf(a) : null, frames = asleep() ? [] : held.map(pb => [pb, lastFrame(pb.from.el)]).filter(q => q[1]); a.el.classList.remove('on'); b.el.style.opacity = ''; shown = b;
+      // the films of the slide that left go back to their first frames, ready for the next time
+      FILMS.coming = null; FILMS.sync();
       try {
         held.forEach(pb => { if (Math.abs(pb.op - pb.from.op) > 0.01) pb.el.animate([{ opacity: pb.from.op }, { opacity: pb.op }], { duration: 600, easing: GENTLE }); });
         a.el.getAnimations({ subtree: true }).forEach(x => { if (!x.animationName) x.cancel(); }); a.el.style.transition = a.el.style.filter = a.el.style.opacity = '';
         if (screen) b.S.heldFrom = a.S.bg;
-        if (from) travel(from, camOf(b));
+        if (from) { b.S.gliding = true; travel(from, camOf(b)); }
         arrive(fresh); } catch (e) { console.error(e); }
       start();
+      frames.forEach(([pb, c]) => { const t = filmIn(pb.el); if (!t || t.f.name === c._film) return; const at = t.c.parentElement; Object.assign(c.style, { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', borderRadius: 'inherit', zIndex: 5, pointerEvents: 'none' }); at.appendChild(c); c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, easing: GENTLE, fill: 'forwards' }).onfinish = () => c.remove(); });
     }, WAIT);
   }
   warm(cur); warm(cur + 1); warm(cur - 1); if (LITE) setTimeout(() => warm(cur + 2), 1500);
-  // a phone lets go of the films it has walked away from
-  if (LITE) { const near = new Set(); for (let i = cur - 1; i <= cur + 2; i++) if (slides[i]) (slides[i].films || []).forEach(n => near.add(n)); FILMS.keep(near); }
   try { history.replaceState(null, '', location.pathname + location.search + '#' + (cur + 1)); } catch (e) {}
   count.textContent = (cur + 1) + ' / ' + slides.length; flash2();
   if (window.onSlide) window.onSlide(cur);
@@ -945,30 +1047,27 @@ function holdDeck(on) {
   else if (held) { held.anims.forEach(a => { try { if (a.playState === 'paused') a.play(); } catch (e) {} }); FILMS.hold(false); floatAt += document.timeline.currentTime - held.at; held = null; inStep(true); }
 }
 
-// ---- the map: north's ring opens every slide of the deck. the slide you are on softens into its own sky, and all of them float
-// there together in one even grid, on the one clock everything in the deck floats on. resting on one brings it forward and says its
-// name. the ones over the ground have a shadow on it, the ones up in the sky do not ----
-const NAMES = ['title', 'douglass', 'the church', 'the stars', 'our philosophy', 'the destination', 'the four problems', 'the journey', 'the product', 'moments', 'paths', 'spaces', 'apps go away', 'client work', 'why now', 'the market', 'business model', 'latent space', 'film', 'the landscape', 'team', 'the round', 'northstar'];
+// ---- the map: resting on north brings up every slide of the deck at once. the slide you are on goes out of focus into its own sky, and
+// all of them float there in one even grid, on the one clock everything in the deck floats on. resting on one brings it forward and
+// says its name. on a phone, a tap on north does the same ----
+const NAMES = ['title', 'douglass', 'the church', 'the stars', 'our philosophy', 'the destination', 'the four problems', 'the journey', 'the product', 'moments', 'paths', 'spaces', 'one path', 'client work', 'why now', 'the market', 'business model', 'latent space', 'film', 'the landscape', 'team', 'the round', 'northstar'];
 const MAP = (() => {
-  const ring = el('button', '', F), map = el('div', '', F), pad2 = n => String(n).padStart(2, '0'); ring.id = 'north'; map.id = 'map'; ring.setAttribute('aria-label', 'all slides');
-  let open = false, sel = -1;
+  const ring = el('button', '', F), veil = el('div', ''), map = el('div', '', F), pad2 = n => String(n).padStart(2, '0'); ring.id = 'north'; map.id = 'map'; veil.id = 'veil'; F.insertBefore(veil, F.firstChild); ring.setAttribute('aria-label', 'all slides');
+  let open = false, sel = -1, since = 0, rest = null;
   // a true grid, six across and four down, every slide the same size and the same distance from the next
   const COLS = 6, W = 262, H = 147, PX = 290, PY = 214, spots = slides.map((o, i) => { const c = i % COLS, r = Math.floor(i / COLS); return { x: 960 + (c - (COLS - 1) / 2) * PX - W / 2, y: 546 + (r - 1.5) * PY - H / 2, r }; });
   const tiles = slides.map((o, i) => { const b = el('button', '', map), q = spots[i]; Object.assign(b.style, { left: q.x + 'px', top: q.y + 'px', width: W + 'px', height: H + 'px' }); b.setAttribute('aria-label', 'slide ' + (i + 1) + ', ' + (NAMES[i] || o.name));
-    if (i + COLS >= slides.length) el('span', 'gd', b); const u = el('span', 'up', b), p = el('span', 'pic', u), t = el('span', 'nm', u); p.style.backgroundImage = 'url(thumbs/' + pad2(i + 1) + '.webp?v=' + VER + ')'; t.textContent = NAMES[i] || o.name;
+    const u = el('span', 'up', b), p = el('img', '', u), t = el('span', 'nm', u); p.alt = ''; p.draggable = false; p.src = 'thumbs/' + pad2(i + 1) + '.webp?v=' + VER; if (p.decode) p.decode().catch(() => {}); t.textContent = NAMES[i] || o.name;
     b.addEventListener('click', e => { e.stopPropagation(); close(i); }); b.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') { sel = i; mark(); } }); b.addEventListener('pointerleave', () => { if (sel === i) { sel = -1; mark(); } }); return b; });
   const mark = () => { map.classList.toggle('pick', sel >= 0); tiles.forEach((b, i) => { b.classList.toggle('here', i === cur); b.classList.toggle('sel', i === sel); }); };
-  // the slide behind stops floating too, so the only thing moving is what you can pick
-  const soften = (e, on) => { if (!e) return; e.style.transition = 'filter 380ms cubic-bezier(.4,0,.6,1), opacity 380ms cubic-bezier(.4,0,.6,1)'; e.style.filter = on ? 'blur(34px)' : 'blur(0px)'; e.style.opacity = on ? 0.3 : 1; if (!on) setTimeout(() => { if (!open) e.style.transition = e.style.filter = e.style.opacity = ''; }, 420); };
-  function show() { if (open || pending) return; open = true; sel = -1; holdDeck(true); soften(shown.el, true); soften(ORIGIN.layer, true);
-    map.classList.toggle('day', /day|cloudy/.test(slides[cur].name)); map.classList.add('on'); inStep(); ring.classList.add('on'); mark(); tiles.forEach(b => b.getAnimations().forEach(a => a.cancel()));
-    // they come out of the depth, nearest to the ring first
-    tiles.forEach((b, i) => arriveEl(b, 60 + Math.hypot(1791 - spots[i].x - W / 2, 99 - spots[i].y) * 0.13, { ms: 560, blur: 7 })); }
-  function close(to) { if (!open) return; open = false; ring.classList.remove('on'); const stay = to == null || to === cur, at = to == null ? -1 : to;
-    let left = tiles.length; const done = () => { if (--left) return; if (!open) map.classList.remove('on'); };
-    tiles.forEach((b, i) => { const a = recedeEl(b, null, { ms: i === at ? 360 : 240, blur: 6 }); if (a) a.onfinish = () => { done(); setTimeout(() => a.cancel(), 0); }; else done(); });
-    if (stay) { soften(shown.el, false); soften(ORIGIN.layer, false); holdDeck(false); } else { soften(ORIGIN.layer, false); go(to); } }
-  ring.addEventListener('click', e => { e.stopPropagation(); ring.blur(); open ? close() : show(); });
+  // the slide behind stops where it is, so the only thing moving is what you can pick
+  const dim = (e, on) => { if (!e) return; e.style.transition = 'opacity 420ms cubic-bezier(.4,0,.6,1)'; e.style.opacity = on ? 0 : 1; if (!on) setTimeout(() => { if (!open) e.style.transition = e.style.opacity = ''; }, 460); };
+  function show() { if (open || pending || !shown) return; open = true; sel = -1; since = performance.now(); holdDeck(true); dim(shown.el, true); dim(ORIGIN.layer, true); veil.style.backgroundImage = 'url(thumbs/' + pad2(cur + 1) + '.webp?v=' + VER + ')'; veil.classList.add('on'); inStep(); map.classList.add('on'); ring.classList.add('on'); mark(); }
+  function close(to) { if (!open) return; open = false; ring.classList.remove('on'); map.classList.remove('on'); veil.classList.remove('on'); const stay = to == null || to === cur; dim(ORIGIN.layer, false);
+    if (stay) { dim(shown.el, false); holdDeck(false); } else { const was = shown.el; go(to); setTimeout(() => { was.style.transition = was.style.opacity = ''; }, 700); } }
+  // resting the pointer on north is enough. a pointer only passing over it opens nothing
+  ring.addEventListener('pointerenter', e => { if (e.pointerType === 'touch') return; clearTimeout(rest); rest = setTimeout(show, 70); }); ring.addEventListener('pointerleave', () => clearTimeout(rest));
+  ring.addEventListener('click', e => { e.stopPropagation(); ring.blur(); clearTimeout(rest); if (!open) show(); else if (performance.now() - since > 700) close(); });
   map.addEventListener('click', e => { e.stopPropagation(); close(); });
   // arrows travel to the nearest slide in that direction
   const key = k => { if (k === 'Escape') close(); else if (k === 'Enter' || k === ' ') close(sel < 0 ? cur : sel); else { const s = sel < 0 ? cur : sel; let n = s;
@@ -999,7 +1098,7 @@ WR.addEventListener('click', e => { if (MAP.open) { MAP.close(); return; } nav(e
 addEventListener('mousemove', flash2);
 addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); if (window.visualViewport) visualViewport.addEventListener('resize', fit); fit(); setTimeout(fit, 400);
 </script>
-<script>if (/[?&]review/.test(location.search)) document.write('<script src="review.js?v=1224d"><\/script>');</script>
+<script>if (/[?&]review/.test(location.search)) document.write('<script src="review.js?v=1224e"><\/script>');</script>
 <script>go(Math.max(0, (parseInt(location.hash.slice(1), 10) || 1) - 1));</script>
 </body>
 </html>

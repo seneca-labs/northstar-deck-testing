@@ -3,7 +3,7 @@
 // the toolbar, the composer and the conversation hold still. What leaves recedes all the way out first, and only then
 // does what is new arrive, from depth: opacity and blur, never a slide and never a scale.
 const EASE = { camera: 'cubic-bezier(.4,0,.1,1)', settle: 'cubic-bezier(.2,0,0,1)', soft: 'cubic-bezier(.4,0,.6,1)', water: 'cubic-bezier(.3,0,.1,1)', tactile: 'cubic-bezier(.2,0,0,1)' };
-const T = { leave: 150, enter: 320, gap: 10, step: 12, sky: 460, turn: 280, unfold: 260, focus: 200, camera: 760 };
+const T = { leave: 400, enter: 760, gap: 60, step: 44, sky: 3400, turn: 480, unfold: 420, focus: 320, camera: 760 };
 const BD = window.BD || {};
 const _tpl = document.createElement('template');
 const parseHTML = html => { _tpl.innerHTML = html; return document.importNode(_tpl.content.firstElementChild, true); };
@@ -33,41 +33,87 @@ const LITE = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, inn
 if (LITE) document.documentElement.classList.add('lite');
 const inStage = e => !!(e.closest && e.closest('.stage'));
 
+// ---- skies ----
+// one sky turns into the next the way the evening does. nothing dissolves: every color travels round the wheel to where it is going,
+// blue through violet and rose to orange, and it starts at the horizon and climbs. what is standing in front of it stays put
+const SKIES = (() => {
+  const N = 96, seen = new Map(), un = c => (c /= 255) <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4), re = c => Math.round(255 * Math.min(1, Math.max(0, c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)));
+  const lab = ([R, G, B]) => { R = un(R); G = un(G); B = un(B); const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B), m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B), s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s]; };
+  const rgb = ([L, a, b]) => { const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3; return [re(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s), re(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s), re(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s)]; };
+  const hex = c => c[0] === '#' ? [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16)) : c.match(/[\d.]+/g).slice(0, 3).map(Number);
+  // a sky as its rows, from the top to the ground
+  const rows = bg => { if (seen.has(bg)) return seen.get(bg); let out = null; const i = (bg || '').lastIndexOf('linear-gradient('), g = i < 0 ? '' : bg.slice(i), ang = g.match(/(-?[\d.]+)deg/), st = [...g.matchAll(/(#[0-9a-f]{6}|rgba?\([^)]*\))\s+([\d.]+)%/gi)].map(m => [lab(hex(m[1])), +m[2] / 100]);
+    if (st.length > 1 && (!ang || Math.abs(+ang[1] - 180) < 1)) out = Array.from({ length: N }, (_, n) => { const y = n / (N - 1); let j = st.findIndex(q => q[1] >= y); if (j < 0) return st[st.length - 1][0]; if (!j) return st[0][0]; const a = st[j - 1], b = st[j], k = (y - a[1]) / (b[1] - a[1] || 1); return a[0].map((v, c) => v + (b[0][c] - v) * k); });
+    seen.set(bg, out); return out; };
+  const H = 180 / Math.PI, mod = x => ((x % 360) + 360) % 360, green = h => h > 105 && h < 215;
+  // the way round, for a whole sky at once: the row with the most color picks the direction, never by way of green, and every other row
+  // goes the same way as the one beside it, so no line shows. a row that is nearly gray at either end has no hue to travel, and just eases over
+  const ways = (A, B) => { const P = A.map((a, i) => { const b = B[i]; return [a, b, Math.hypot(a[1], a[2]), Math.hypot(b[1], b[2]), mod(Math.atan2(a[2], a[1]) * H), mod(Math.atan2(b[2], b[1]) * H)]; }), near = (d, to) => d + 360 * Math.round((to - d) / 360), low = p => Math.min(p[2], p[3]);
+    let k = 0; P.forEach((p, i) => { if (low(p) > low(P[k])) k = i; }); const D = []; let d = mod(P[k][5] - P[k][4] + 180) - 180; if (!green(P[k][4]) && !green(P[k][5]) && green(mod(P[k][4] + d / 2))) d += d > 0 ? -360 : 360; D[k] = d;
+    for (let i = k + 1; i < N; i++) D[i] = near(P[i][5] - P[i][4], D[i - 1]); for (let i = k - 1; i >= 0; i--) D[i] = near(P[i][5] - P[i][4], D[i + 1]);
+    return P.map((p, i) => { const x = Math.min(1, Math.max(0, (low(p) - 0.02) / 0.03)); return { a: p[0], b: p[1], ca: p[2], cb: p[3], h: p[4], d: D[i], k: x * x * (3 - 2 * x) }; }); };
+  const paint = (g, img, R) => { for (let n = 0; n < N; n++) { const c = rgb(R[n]); for (let x = 0; x < 2; x++) { const i = (n * 2 + x) * 4; img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; img.data[i + 3] = 255; } } g.putImageData(img, 0, 0); };
+  const layer = (host, cls, bg) => { const l = el('div', cls, host); l.style.backgroundImage = bg; return l; };
+  // host holds the sky. each(top, ground) is told the two end colors as they go
+  const turn = (host, cls, bg, ms, each) => { const was = host._sky || {}; if (was.stop) was.stop(); const A = was.now || rows(was.bg), B = rows(bg), me = host._sky = { bg, now: null, stop: null }, ends = R => { if (each) each('rgb(' + rgb(R[0]) + ')', 'rgb(' + rgb(R[N - 1]) + ')'); };
+    const clear = l => [...host.children].forEach(c => { if (c !== l) c.remove(); });
+    if (!ms || asleep() || !was.bg) { clear(layer(host, cls, bg)); if (B) ends(B); return; }
+    if (!A || !B) { const l = layer(host, cls, bg); if (B) ends(B); l.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms * 0.6, easing: EASE.soft }).onfinish = () => { while (l.previousElementSibling) l.previousElementSibling.remove(); }; return; }
+    const W = ways(A.map(a => [...a]), B), c = document.createElement('canvas'), g = c.getContext('2d'), img = g.createImageData(2, N), R = A.map(a => [...a]), LEAD = 0.3; c.className = cls; c.width = 2; c.height = N; Object.assign(c.style, { position: 'absolute', inset: 0, width: '100%', height: '100%' }); me.now = R;
+    paint(g, img, R); host.appendChild(c); const t0 = DK.t;
+    const step = () => { const t = Math.min(1, (DK.t - t0) / ms); for (let n = 0; n < N; n++) { const x = Math.min(1, Math.max(0, t * (1 + LEAD) - LEAD * (1 - n / (N - 1)))), p = x * x * (3 - 2 * x), w = W[n], C = w.ca + (w.cb - w.ca) * p, h = (w.h + w.d * p) / H, to = c => w.a[c] + (w.b[c] - w.a[c]) * p; R[n][0] = to(0); R[n][1] = to(1) * (1 - w.k) + C * Math.cos(h) * w.k; R[n][2] = to(2) * (1 - w.k) + C * Math.sin(h) * w.k; }
+      paint(g, img, R); ends(R); if (t < 1) return; stop(); me.now = null; me.stop = null; const l = layer(host, cls, bg); if (asleep()) return clear(l); l.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 }).onfinish = () => { while (l.previousElementSibling) l.previousElementSibling.remove(); }; };
+    const stop = repeat(LITE ? 32 : 16, step); me.stop = stop; };
+  return { turn, rows };
+})();
+
 // ---- films ----
-// every film in the deck is decoded once, off to the side, and painted onto the pictures that show it. so a film on two screens is
-// one film, it opens on its first frame every time its slide comes up, it never flashes when a screen is rebuilt around it, and
-// the end of a loop shows no gap. a film is never pulled forward to catch up with anything: the screens beside it follow it
+// a film is an ordinary video sitting in the picture that shows it, over its own first frame. it starts from the beginning every
+// time its picture comes up, it goes round for as long as the picture is up, and the screens beside it never pull it anywhere.
+// each file is fetched whole, nearest slide first, so by the time a slide is reached its film is already here. safari would rather
+// be given a film's address than the fetched file, so it gets that, and whichever way fails once is swapped for the other
 const FILMS = (() => {
-  const all = new Map(); let bay = null;
-  const get = name => { let f = all.get(name); if (f) return f; f = { name, v: null, spots: new Set(), on: false, manual: false, once: false, stopAt: 0, first: null, n: -1, began: 0 }; all.set(name, f);
-    const im = new Image(); im.onload = () => { f.first = im; f.spots.forEach(s => { if (!s.done) paint(s, im); }); }; im.src = 'vid/' + name + '.webp?v=' + VER; return f; };
-  const load = name => { const f = get(name); if (f.v || STILL) return f; if (!bay) { bay = document.createElement('div'); bay.setAttribute('aria-hidden', 'true'); bay.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;overflow:hidden;opacity:.01;pointer-events:none;z-index:-1'; document.body.appendChild(bay); }
-    const v = f.v = document.createElement('video'); v.muted = v.defaultMuted = v.playsInline = true; v.loop = !f.once; ['muted', 'playsinline', 'disableremoteplayback', 'disablepictureinpicture'].forEach(a => v.setAttribute(a, '')); v.tabIndex = -1; v.preload = 'auto'; v.style.cssText = 'position:absolute;left:0;top:0;width:2px;height:2px;opacity:1'; v.src = 'vid/' + name + '.mp4?v=' + VER; bay.appendChild(v); return f; };
-  // a phone holds only a few films at a time
-  const drop = f => { if (!f.v || f.on) return; f.v.pause(); f.v.removeAttribute('src'); f.v.load(); f.v.remove(); f.v = null; };
-  const size = s => { const q = s.c.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2), w = q.width > 2 ? q.width * d : s.c.offsetWidth, h = q.height > 2 ? q.height * d : s.c.offsetHeight, k = Math.min(1, (LITE ? 900 : 1600) / Math.max(w, h, 1)), W = Math.round(w * k), H = Math.round(h * k); if (!W || !H) return; s.sized = true; if (Math.abs(W - s.c.width) < 3 && Math.abs(H - s.c.height) < 3) return; s.c.width = W; s.c.height = H; s.done = false; };
-  const paint = (s, src) => { if (!s.sized) size(s); if (!s.sized) return; const iw = src.videoWidth || src.naturalWidth || src.width, ih = src.videoHeight || src.naturalHeight || src.height, W = s.c.width, H = s.c.height; if (!iw || !W) return; const k = s.contain ? Math.min(W / iw, H / ih) : Math.max(W / iw, H / ih), w = iw * k, h = ih * k; if (s.contain) { s.g.fillStyle = '#000'; s.g.fillRect(0, 0, W, H); } try { s.g.drawImage(src, (W - w) / 2, (H - h) / 2, w, h); s.done = true; } catch (e) {} };
-  const seen = s => { if (!s.c.isConnected || s.c.closest('.meas')) return false; const sl = s.c.closest('.slide'), o = API.here && API.here(); if (sl && (!o || sl !== o.el)) return false; return getComputedStyle(s.c).visibility !== 'hidden'; };
-  const start = f => { load(f.name); f.on = true; f.n = -1; f.began = DK.t; if (f.first) f.spots.forEach(s => paint(s, f.first)); const v = f.v; if (!v) return; v.loop = !f.once; try { if (v.currentTime > 0.01) v.currentTime = 0; } catch (e) {} if (!DK.hold && !document.hidden) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } };
-  const stop = f => { f.on = false; if (f.v) f.v.pause(); };
+  const SAFARI = 'webkitSupportsPresentationMode' in HTMLVideoElement.prototype || (/AppleWebKit/.test(navigator.userAgent) && !/Chrom|CriOS|Android/.test(navigator.userAgent)) || /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const file = f => 'vid/' + f.name + '.mp4?v=' + VER, from = f => f.plain || !f.url ? file(f) : f.url;
+  const all = new Map(), line = []; let busy = 0;
+  const get = name => { let f = all.get(name); if (!f) all.set(name, f = { name, url: null, plain: SAFARI, asked: false, spots: new Set(), manual: false, once: false, want: false }); return f; };
+  const next = () => { while (busy < 2 && line.length) { const f = line.shift(); if (f.url) continue; busy++; const src = file(f);
+    fetch(src).then(x => { if (!x.ok) throw 0; return x.blob(); }).then(b => { f.url = URL.createObjectURL(b.type ? b : new Blob([b], { type: 'video/mp4' })); }).catch(() => { f.url = src; f.plain = true; }).then(() => { busy--; f.spots.forEach(s => { if (s.on && !s.v) play(s); }); next(); }); } };
+  // first: this film is needed now, so it goes to the front of the line
+  const load = (name, first) => { const f = get(name); if (f.url || STILL) return f; if (f.asked) { const i = line.indexOf(f); if (first && i > 0) { line.splice(i, 1); line.unshift(f); } } else { f.asked = true; first ? line.unshift(f) : line.push(f); } next(); return f; };
+  const make = s => { const v = s.v = document.createElement('video'); v.muted = v.defaultMuted = v.playsInline = true; v.loop = !s.f.once; v.preload = 'auto'; ['muted', 'playsinline', 'webkit-playsinline', 'disableremoteplayback', 'disablepictureinpicture'].forEach(a => v.setAttribute(a, '')); v.tabIndex = -1; v.style.opacity = 0; if (s.contain) v.style.objectFit = 'contain'; s.c.appendChild(v);
+    // it shows itself once it has a frame to show. until then its first frame is already there, as a picture
+    const up = () => { if (s.on || s.held) v.style.opacity = 1; }; v.addEventListener('playing', () => { if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(up); else setTimeout(up, 60); }); v.addEventListener('timeupdate', () => { if (v.currentTime > 0.08) up(); });
+    v.addEventListener('error', () => { if (s.v !== v || !v.error || (s.bad = (s.bad || 0) + 1) > 4) return; s.f.plain = !s.f.plain; const on = s.on; shut(s); if (on) play(s); }); return v; };
+  const roll = v => { const p = v.play(); if (p && p.catch) p.catch(() => {}); };
+  function play(s) { s.on = true; s.held = false; if (STILL) return; if (!s.f.url && !s.f.plain) { load(s.f.name, true); return; } const v = s.v || make(s); if (!v.src) v.src = from(s.f); v.loop = !s.f.once; if (!DK.hold && !document.hidden) roll(v); }
+  // a film that is put away closes its player, and the next time it opens a new one. a player asked to go back and start over is the one
+  // thing browsers disagree on, and this way there is never anything to go back in. what stays on the page is its first frame
+  const shut = s => { const v = s.v; s.on = s.held = false; if (!v) return; s.v = null; v.pause(); v.removeAttribute('src'); v.load(); v.remove(); }, rest = shut;
+  const up = s => { if (!s.c.isConnected || s.c.closest('.meas')) return false; const sl = s.c.closest('.slide'), o = API.here && API.here(); if (sl && (!o || sl !== o.el) && sl !== API.coming) return false; return getComputedStyle(s.c).visibility !== 'hidden'; };
   // a film runs while a picture showing it is on the slide being looked at
-  const sync = () => { if (DK.hold) return; all.forEach(f => { f.spots.forEach(s => { if (s.c.isConnected) s.gone = 0; else if (++s.gone > 12) f.spots.delete(s); }); if (f.manual) return; const want = [...f.spots].some(seen); if (want && !f.on) { if (performance.now() >= API.quiet) { f.cued = false; start(f); } else if (!f.cued) { f.cued = true; if (f.first) f.spots.forEach(s => paint(s, f.first)); } } else if (!want && f.on) stop(f); if (!want) f.cued = false; }); };
-  const mount = (name, node, o) => { o = o || {}; const f = get(name), c = document.createElement('canvas'); c.className = 'film'; if (o.under) node.insertBefore(c, node.firstChild); else node.appendChild(c); const s = { c, g: c.getContext('2d'), gone: 0, contain: !!o.contain }; f.spots.add(s); if (c.isConnected) size(s); const v = f.v; if (f.on && v && v.readyState >= 2 && !v.seeking && f.n >= 0) paint(s, v); else if (f.first) paint(s, f.first); return { f, c, name }; };
-  (function tick() { requestAnimationFrame(tick); if (DK.hold) return; all.forEach(f => { const v = f.v; if (!f.on || !v || v.readyState < 2 || v.seeking) return; const t = v.currentTime; if (f.stopAt && t >= f.stopAt - 0.02) { v.pause(); f.on = false; if (f.end) f.spots.forEach(s => paint(s, f.end)); return; } const n = Math.floor(t * 30 + 0.01); if (n === f.n || (t === 0 && f.n < 0)) return; f.n = n; f.spots.forEach(s => { if (s.c.isConnected) paint(s, v); }); }); })();
-  document.addEventListener('visibilitychange', () => all.forEach(f => { if (!f.on || !f.v || DK.hold) return; if (document.hidden) f.v.pause(); else { const p = f.v.play(); if (p && p.catch) p.catch(() => {}); } }));
-  let rz = null; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => all.forEach(f => f.spots.forEach(s => { if (!s.c.isConnected) return; size(s); if (!s.done) paint(s, f.on && f.v && f.v.readyState >= 2 ? f.v : f.first || s.c); })), 200); });
-  // while a slide is still moving into place its films wait on their first frames, so nothing competes with the move
-  const API = { here: null, quiet: 0, get, load, mount, start: n => start(get(n)), stop: n => stop(get(n)), sync,
-    // how far a film has played. a film that can't load leaves its screens to go on without it
-    time: n => { const f = all.get(n); return f && f.v && f.on && !f.v.seeking ? f.v.currentTime : 0; },
-    moving: n => { const f = all.get(n); return !!(f && f.v && f.on && !f.v.seeking && f.v.readyState >= 2 && f.v.currentTime > 0.02); },
-    hold: on => all.forEach(f => { if (!f.on || !f.v) return; if (on) f.v.pause(); else { const p = f.v.play(); if (p && p.catch) p.catch(() => {}); } }),
-    keep: names => all.forEach(f => { if (!names.has(f.name)) drop(f); }), all };
+  const sync = () => { if (DK.hold) return; all.forEach(f => { f.spots.forEach(s => { if (!s.c.isConnected) { if (++s.gone > 8) { shut(s); f.spots.delete(s); } return; } s.gone = 0; const want = f.manual ? f.want && up(s) : up(s);
+      if (want && !s.on && !s.held) { s.seen = DK.t; play(s); } else if (!want && (s.on || s.held)) rest(s);
+      else if (s.on && s.v && !document.hidden) { const v = s.v, t = v.currentTime; if (v.paused && !v.ended && v.readyState >= 2) roll(v);
+        // one that says it is playing and isn't moving is opened again
+        if (t !== s.was || v.ended || !v.src) { s.was = t; s.seen = DK.t; } else if (DK.t - s.seen > 1800) { s.seen = DK.t; shut(s); play(s); } } }); }); };
+  const mount = (name, node, o) => { o = o || {}; const f = get(name), c = document.createElement('div'); c.className = 'film'; c.style.backgroundImage = 'url(vid/' + name + '.webp?v=' + VER + ')'; if (o.contain) { c.style.backgroundSize = 'contain'; c.style.backgroundRepeat = 'no-repeat'; c.style.backgroundColor = '#000'; } if (o.under) node.insertBefore(c, node.firstChild); else node.appendChild(c);
+    const s = { f, c, v: null, on: false, held: false, gone: 0, contain: !!o.contain }; f.spots.add(s); load(name); return { f, c, s, name }; };
+  const one = n => { const f = all.get(n); if (!f) return null; for (const s of f.spots) if (s.v && s.c.isConnected && (s.on || s.held)) return s.v; return null; };
+  // if a browser holds a film back until someone touches the page, the next press starts it
+  ['pointerdown', 'touchend', 'keydown', 'click'].forEach(k => addEventListener(k, () => { if (!DK.hold) all.forEach(f => f.spots.forEach(s => { if (s.on && s.v && s.v.paused && !s.v.ended) roll(s.v); })); }, { capture: true, passive: true }));
+  document.addEventListener('visibilitychange', () => all.forEach(f => f.spots.forEach(s => { if (!s.on || !s.v || DK.hold) return; if (document.hidden) s.v.pause(); else roll(s.v); })));
+  const API = { here: null, coming: null, get, load, mount, sync,
+    start: n => { const f = get(n); f.want = true; f.spots.forEach(s => { if (up(s)) { shut(s); play(s); } }); if (!f.url) load(n, true); }, stop: n => { const f = get(n); f.want = false; f.spots.forEach(rest); },
+    // stopped where it is, and still on the page
+    pause: n => { const f = get(n); f.want = false; f.manual = true; f.spots.forEach(s => { if (s.v && s.on) { s.v.pause(); s.on = false; s.held = true; } }); f.want = true; },
+    time: n => { const v = one(n); return v ? v.currentTime : 0; }, moving: n => { const v = one(n); return !!(v && !v.paused && v.currentTime > 0.02); },
+    hold: on => all.forEach(f => f.spots.forEach(s => { if (!s.on || !s.v) return; if (on) s.v.pause(); else roll(s.v); })),
+    all };
   repeat(100, sync);
   return API;
 })();
-// the screens beside a film go by the film's own time. if it hasn't moved in three seconds they go on by the deck's clock
-const follow = (name, len) => { let t0 = 0, alone = false; return { reset() { t0 = DK.t; alone = false; }, now() { if (!alone && FILMS.moving(name)) return FILMS.time(name); if (!alone && DK.t - t0 > 3000 && !FILMS.moving(name)) { alone = true; t0 = DK.t; } return alone ? ((DK.t - t0) / 1000) % len : 0; } }; };
 const PLACEHOLDER = /^(what's on your mind|something else|find a space, or ask north)$/;
 
 // arriving from depth, and receding into it
@@ -102,11 +148,7 @@ function stage(scr, bw, bh, touch) {
 
   function skyTo(bg, instant, ms) {
     if (bg === S.bg) return; S.bg = bg;
-    const l = el('div', 'skyl', sky); l.style.backgroundImage = bg;
-    if (instant) { [...sky.children].forEach(c => c !== l && c.remove()); return; }
-    const under = () => { while (l.previousElementSibling) l.previousElementSibling.remove(); };
-    if (asleep()) return under();
-    l.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms || T.sky, easing: EASE.camera }).onfinish = under;
+    SKIES.turn(sky, 'skyl', bg, instant ? 0 : ms || T.sky);
   }
 
   // ---- reading a board: which pieces are the frame ----
@@ -126,6 +168,7 @@ function stage(scr, bw, bh, touch) {
   function roles(root) {
     const R = { pills: [] };
     for (const c of root.children) {
+      if (c._fig) continue;
       const b = box(c), txt = c.textContent.trim(), g = _glass(c);
       if (!R.ring && !c.children.length && b.w <= 34 && b.y < 150 && b.x > bw * 0.8 && (c.style.outlineStyle === 'solid' || c.style.borderStyle === 'solid' || _px(c.style.borderWidth) > 0)) {
         // a ring drawn with a border is the same ring drawn with an outline
@@ -191,13 +234,15 @@ function stage(scr, bw, bh, touch) {
     return turns;
   }
   function addRows(list, add) {
-    const kids = [...list.children], before = kids.map(c => c.getBoundingClientRect().top), q = kk(), fresh = [];
+    const kids = [...list.children], before = kids.map(c => c.getBoundingClientRect().top), q = kk(), fresh = []; let far = 0;
     add(fresh);
-    kids.forEach((c, i) => { if (!c.isConnected) return; const d = (before[i] - c.getBoundingClientRect().top) / q; if (Math.abs(d) > 0.5) c.animate([{ translate: '0 ' + d + 'px' }, { translate: '0 0' }], { duration: T.turn, easing: EASE.water }); });
-    fresh.forEach((e, i) => arriveEl(e, 60 + i * 45, { ms: T.turn, ease: EASE.water }));
+    kids.forEach((c, i) => { if (!c.isConnected) return; const d = (before[i] - c.getBoundingClientRect().top) / q; far = Math.max(far, Math.abs(d)); if (Math.abs(d) > 0.5) c.animate([{ translate: '0 ' + d + 'px' }, { translate: '0 0' }], { duration: T.turn, easing: EASE.water }); });
+    // a new line waits for the ones above it to make room, so nothing is ever drawn over something still moving
+    fresh.forEach((e, i) => arriveEl(e, Math.min(280, 60 + far * 2) + i * 45, { ms: 640, ease: EASE.soft }));
     while (list.children.length > 16) list.firstElementChild.remove();
   }
-  const playTurn = turn => addRows(turn.list, fresh => turn.atoms.forEach(a => { if (a.part) { if (!a.row.isConnected) turn.list.appendChild(a.row); a.row.appendChild(a.part); fresh.push(a.part); } else { turn.list.appendChild(a.row); fresh.push(a.row); } }));
+  const playTurn = (turn, gone) => addRows(turn.list, fresh => { if (gone) gone.remove(); turn.atoms.forEach(a => { if (a.part) { if (!a.row.isConnected) turn.list.appendChild(a.row); a.row.appendChild(a.part); fresh.push(a.part); } else { turn.list.appendChild(a.row); fresh.push(a.row); } }); });
+  S.rows = add => { const l = S.R && S.R.thread; if (l) addRows(l, f => add(l, f)); };
   const listOf = pat => { if (S.R && S.R.thread) return S.R.thread; let n = S.find(pat); while (n && n.parentNode && n.parentNode !== S.root && n.parentNode.children.length < 3) n = n.parentNode; return n ? n.parentNode : null; };
   S.hold = (...pats) => { const l = listOf(pats[0]); if (!l) return S; if (l !== (S.R && S.R.thread)) markRows(l); S.queue = S.queue.concat(holdRows(l, pats)); return S; };
   // turns from another board's conversation, to be said here, so one conversation runs across the screens of a space
@@ -208,27 +253,44 @@ function stage(scr, bw, bh, touch) {
     const ph = c.textContent, col = c.style.color;
     const send = S.R && S.R.composer && S.R.composer.contains(c) && S.R.composer.lastElementChild;
     c.style.color = 'rgb(' + _rgb(getComputedStyle(c).color).join(',') + ')'; c.textContent = '';
-    for (const ch of text) { c.textContent += ch; await w(11 + Math.random() * 16); }
-    await w(140); tap(S.center(send && send !== c ? send : c), send); await w(110);
+    for (const ch of text) { c.textContent += ch; await w(30 + Math.random() * 34); }
+    await w(240); tap(S.center(send && send !== c ? send : c), send); await w(200);
     c.textContent = ph; c.style.color = col;
   };
-  S.say = async (w, typed) => {
-    const turn = S.queue.shift(); if (!turn) return;
-    if (typed) await S.type(w, typed);
-    playTurn(turn);
-    await w(T.turn + 40);
+  // north at work: its circle completes beside what it is doing right now, and the ring at the top of the screen is lit until it is done
+  const circle = (size, ms, thick) => { const e = parseHTML('<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" style="display:block;flex-shrink:0;transform:rotate(-90deg)"><circle cx="12" cy="12" r="9" fill="none" stroke="#FFFFFF" stroke-opacity=".28" stroke-width="' + (thick || 4) + '"/><circle cx="12" cy="12" r="9" fill="none" stroke="#FFFFFF" stroke-width="' + (thick || 4) + '" stroke-dasharray="0.01 57"/></svg>');
+    e.lastElementChild.animate([{ strokeDasharray: '0.01 57' }, { strokeDasharray: '57 57' }], { duration: ms, easing: 'cubic-bezier(.35,0,.4,1)', fill: 'forwards' }); return e; };
+  S.circle = circle;
+  const lit = on => { const r = S.R && S.R.ring; if (!r) return; if (on && r._c == null) r._c = r.style.outlineColor; r.style.transition = 'outline-color 380ms ' + EASE.soft; r.style.outlineColor = on ? '#FFFFFF' : r._c || ''; };
+  // the line of words under way: each one gives way to the next
+  const words = (e, list, each) => { let i = 0; e.textContent = list[0]; if (list.length < 2) return; const stop = repeat(each, () => { if (++i >= list.length || !e.isConnected) return stop(); const a = e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: EASE.soft, fill: 'forwards' }); a.onfinish = () => { e.textContent = list[i]; a.cancel(); e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: EASE.soft }); }; }); };
+  S.work = async (w, what, ms) => { const l = S.R && S.R.thread, list = [].concat(what || 'thinking'), all = ms || 700 + list.length * 900; if (!l || asleep()) { await w(all); return null; }
+    const row = el('div', 'work'); Object.assign(row.style, { display: 'flex', alignItems: 'center', gap: '10px', alignSelf: 'start', flexShrink: 0, height: '26px', paddingLeft: '4px' }); row._label = false;
+    const t = el('div', ''); Object.assign(t.style, { font: '500 15px/21px "Inter", system-ui, sans-serif', color: '#FFFFFF', opacity: 0.86, whiteSpace: 'nowrap' }); row.append(circle(20, all * PACE + 100), t);
+    addRows(l, f => { l.appendChild(row); f.push(row); }); words(t, list, all * PACE / list.length); lit(true); await w(all); lit(false); return row; };
+  S.say = async (w, typed, think) => {
+    const turn = S.queue.shift(); if (!turn) return; let row = null;
+    if (typed) await S.type(w, typed); else if (think !== false) row = await S.work(w, think);
+    playTurn(turn, row);
+    await w(T.turn + 80);
   };
+  // something being made: its place holds, empty, at the size it will be, with north's circle completing in it, and then it comes up there
+  S.making = (els, what, o) => { o = o || {}; els = [].concat(els).filter(Boolean); if (!els.length || !S.root) return async () => {}; const B = els.map(box), x = Math.min(...B.map(b => b.x)), y = Math.min(...B.map(b => b.y)), X = Math.max(...B.map(b => b.x + b.w)), Y = Math.max(...B.map(b => b.y + b.h)), list = [].concat(what), all = o.ms || 900 + list.length * 1100;
+    els.forEach(e => { e.getAnimations().forEach(a => { if (!a.animationName) a.cancel(); }); e.style.visibility = 'hidden'; });
+    const n = el('div', 'making', S.root); Object.assign(n.style, { position: 'absolute', left: x + 'px', top: y + 'px', width: X - x + 'px', height: Y - y + 'px', borderRadius: (o.r || 28) + 'px', zIndex: 45, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '18px', backgroundColor: o.bare ? 'transparent' : '#FFFFFF1F' });
+    const t = el('div', ''); Object.assign(t.style, { font: '500 18px/24px "Inter", system-ui, sans-serif', color: '#FFFFFF', opacity: 0.9 }); n.append(circle(44, all * PACE + 100), t); words(t, list, all * PACE / list.length); arriveEl(n, 120, { ms: 600 }); lit(true);
+    return async w => { await w(all); lit(false); recedeEl(n, () => n.remove(), { ms: 420 }); await w(200); els.forEach((e, i) => { e.style.visibility = ''; arriveEl(e, i * (o.step == null ? 90 : o.step), { ms: o.up || 1000, ease: EASE.soft }); }); await w(o.after == null ? 700 : o.after); }; };
   S.drop = pat => { const l = S.R && S.R.thread; if (!l) return; const r = [...l.children].find(c => pat.test(c.textContent.trim())); if (r) addRows(l, () => r.remove()); };
 
   // ---- one board ----
   S.set = (key, arriving, opt) => {
     opt = opt || {}; S.gen++; stopTicks(); S.parked = false; host.textContent = ''; over.textContent = '';
     const N = prepare(key), from = S.heldFrom; S.heldFrom = null;
-    if (from != null && from !== N.bg) { skyTo(from, true); skyTo(N.bg, false, 800); } else skyTo(N.bg, true);
+    const G = S.gliding; S.gliding = false; if (from != null && from !== N.bg) { skyTo(from, true); skyTo(N.bg, false, G ? 1900 : T.sky); } else skyTo(N.bg, true);
     host.appendChild(N.root); S.root = N.root; S.key = key; S.R = N.R; S.queue = []; if (S.onkey) S.onkey(key);
     if (opt.hold && S.R.thread) S.queue = holdRows(S.R.thread, opt.hold);
     float();
-    if (arriving) { const still = from != null ? new Set([S.R.ring, S.R.globe]) : new Set(); let i = 0; [...S.root.children].forEach(c => { if (!still.has(c)) arriveEl(c, 80 + Math.min(i++, 10) * (from != null ? 24 : T.step), { ms: from != null ? 480 : T.enter }); }); }
+    if (arriving) { const still = from != null ? new Set([S.R.ring, S.R.globe]) : new Set(); let i = 0; [...S.root.children].forEach(c => { if (!still.has(c)) arriveEl(c, (G ? 80 : 640) + Math.min(i++, 10) * (G ? 24 : 40), { ms: G ? 480 : 950, ease: G ? EASE.settle : EASE.soft }); }); }
     return S;
   };
   // an empty room in a colorway: the sky and nothing on it yet
@@ -238,11 +300,12 @@ function stage(scr, bw, bh, touch) {
   S.open = async (key, opt) => { if (!S.root || S.parked) S.set(key, true, opt); else if (S.key !== key) await S.to(key, opt); else if (opt && opt.hold && S.R.thread && !S.queue.length) S.queue = holdRows(S.R.thread, opt.hold); return S; };
 
   // ---- turning one board into another ----
+  let dusk = false;
   function restyle(x, y, hold) {
     const sy = y.getAttribute('style') || ''; if ((x.getAttribute('style') || '') === sy) return;
     const keep = hold ? ['left', 'top', 'right', 'bottom', 'width', 'height'].map(p => [p, x.style[p]]) : [];
     x.classList.add('mv'); x.setAttribute('style', sy); keep.forEach(([p, v]) => { if (v) x.style[p] = v; });
-    setTimeout(() => x.classList.remove('mv'), 420);
+    if (dusk) x.classList.add('slow'); setTimeout(() => x.classList.remove('mv', 'slow'), dusk ? 1900 : 760);
   }
   // what differs inside a piece both boards keep: whole contents, single children, or just the look
   function plan(x, y, depth, out) {
@@ -262,11 +325,12 @@ function stage(scr, bw, bh, touch) {
     if (key === S.key) return S;
     const gen = ++S.gen; stopTicks(); if (S.onkey) S.onkey(key);
     const N = prepare(key), A = S.R, B = N.R, same = !opt.space;
-    skyTo(N.bg);
+    const turning = !asleep() && N.bg !== S.bg && !!SKIES.rows(N.bg); skyTo(N.bg);
     const pairs = [], top = (e, r) => e && e.parentNode === r;
     ['ring', 'globe', 'name', 'clock', 'composer', 'handle', 'bar', 'chat', 'nav', 'tools'].forEach(r => { if (top(A[r], S.root) && top(B[r], N.root)) pairs.push([A[r], B[r], r]); });
     const talk = same && top(A.thread, S.root) && top(B.thread, N.root);
     if (talk) pairs.push([A.thread, B.thread, 'thread']);
+    { const a = [...S.root.children].find(c => c._fig), b = [...N.root.children].find(c => c._fig); if (a && b && touch) pairs.push([a, b, 'same']); }
     const usedA = new Set(pairs.map(p => p[0])), usedB = new Set(pairs.map(p => p[1])), bySig = new Map();
     [...S.root.children].forEach(x => { if (usedA.has(x)) return; const s = x._sig || _sig(x); if (!bySig.has(s)) bySig.set(s, []); bySig.get(s).push(x); });
     [...N.root.children].forEach(y => { if (usedB.has(y)) return; const l = bySig.get(y._sig || _sig(y)); if (l && l.length) { const x = l.shift(); pairs.push([x, y, 'same']); usedA.add(x); usedB.add(y); } });
@@ -303,7 +367,9 @@ function stage(scr, bw, bh, touch) {
     [...over.children].forEach(c => recedeEl(c, () => c.remove(), { ms: T.leave }));
     leaving.forEach(x => recedeEl(x));
     if (leaving.length || fades.length) await sleep(T.leave + T.gap);
+    if (turning) await sleep(260);
     if (gen !== S.gen) return S;
+    dusk = turning; const up = turning ? 1000 : 560;
     // then the screen is the next one: what holds takes its new look, what is new arrives
     leaving.forEach(x => x.remove());
     [...S.root.children].forEach(c => c.classList.remove('dim'));
@@ -313,11 +379,12 @@ function stage(scr, bw, bh, touch) {
     });
     fades.forEach(a => a.cancel());
     plans.forEach(pl => pl.forEach(p => {
-      if (p.self) { p.self.innerHTML = p.src.innerHTML; arriveEl(p.self, 0, { ms: 300, plain: true }); }
-      else if (p.all) { p.all.replaceChildren(...p.src.childNodes); [...p.all.children].forEach((c, i) => arriveEl(c, i * 12, { ms: 300, plain: true })); }
-      else if (p.one) { p.one.replaceWith(p.src); arriveEl(p.src, 0, { ms: 300, plain: true }); }
-      else if (p.look) { p.look.classList.add('mv'); p.look.setAttribute('style', p.src.getAttribute('style') || ''); const e = p.look; setTimeout(() => e.classList.remove('mv'), 420); }
+      if (p.self) { p.self.innerHTML = p.src.innerHTML; arriveEl(p.self, 0, { ms: up, plain: true }); }
+      else if (p.all) { p.all.replaceChildren(...p.src.childNodes); [...p.all.children].forEach((c, i) => arriveEl(c, i * 12, { ms: up, plain: true })); }
+      else if (p.one) { p.one.replaceWith(p.src); arriveEl(p.src, 0, { ms: up, plain: true }); }
+      else if (p.look) { p.look.classList.add('mv'); p.look.setAttribute('style', p.src.getAttribute('style') || ''); const e = p.look; if (dusk) e.classList.add('slow'); setTimeout(() => e.classList.remove('mv', 'slow'), dusk ? 1900 : 760); }
     }));
+    dusk = false;
     // one conversation: the thread keeps what was said, and what this screen adds waits its turn
     S.queue = [];
     if (talk) {
@@ -336,8 +403,9 @@ function stage(scr, bw, bh, touch) {
     const R = roles(S.root); if (talk) R.thread = A.thread; else if (R.thread) markRows(R.thread);
     S.R = R;
     if (!talk && opt.hold && R.thread) S.queue = holdRows(R.thread, opt.hold);
-    fresh.forEach((y, i) => arriveEl(y, Math.min(i, 9) * T.step));
+    fresh.forEach((y, i) => arriveEl(y, Math.min(i, 9) * T.step, { ms: turning ? 1200 : T.enter, ease: EASE.soft }));
     float();
+    if (fresh.length && !asleep()) await sleep(opt.quick ? 200 : turning ? 1200 : 520);
     return S;
   };
 
@@ -362,7 +430,7 @@ function stage(scr, bw, bh, touch) {
   S.press = async (w, target, opt) => {
     const p = where(target); if (!p) { console.warn('press: nothing called ' + String(target) + ' on ' + S.key); return; }
     tap(p, Array.isArray(target) ? null : target.nodeType ? target : S.find(target));
-    await w(opt && opt.hold != null ? opt.hold : 170);
+    await w(opt && opt.hold != null ? opt.hold : 260);
   };
   S.rest = () => {};
 
@@ -379,7 +447,7 @@ function stage(scr, bw, bh, touch) {
   S.ringTo = async (w, rows, pick, key, opt) => {
     const r = S.R && S.R.ring; if (!r || S.rung) { S.rest(); await S.to(key, Object.assign({ space: true }, opt)); return; }
     S.rung = true;
-    tap(S.center(r), r); await w(150);
+    tap(S.center(r), r); await w(220);
     const b = box(r), oc = getComputedStyle(r).outlineColor, ink = 'rgb(' + _rgb(oc).join(',') + ')', tool = toolRGB();
     const oc0 = r.style.outlineColor; r.style.transition = 'outline-color 180ms ease'; r.style.outlineColor = ink;
     const chev = '<svg width="18" height="18" viewBox="0 0 18 18" style="display:inline-block;flex-shrink:0;opacity:.75"><path d="M7 4l5 5-5 5" fill="none" stroke="' + ink + '" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -389,7 +457,7 @@ function stage(scr, bw, bh, touch) {
     focus(new Set([S.R.ring, S.R.globe, S.R.name].filter(Boolean)));
     const items = [...m.querySelectorAll('.rrow')];
     items.forEach((e, i) => e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T.unfold, delay: i * 36, easing: EASE.water, fill: 'backwards' }));
-    await w(780);
+    await w(1050);
     const on = items[pick + 1]; on.style.backgroundColor = 'rgb(' + tool.join(',') + ')'; tap(S.center(on)); await w(240);
     m.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T.leave, easing: EASE.soft, fill: 'forwards' }).onfinish = () => m.remove();
     r.style.outlineColor = oc0;
@@ -421,7 +489,7 @@ function stage(scr, bw, bh, touch) {
     focus(new Set([S.R.ring, S.R.globe, S.R.name, S.R.composer, S.R.handle, ...S.R.pills].filter(Boolean)));
     pop.animate([{ clipPath: 'inset(0 0 100% 0 round 34px)' }, { clipPath: 'inset(0 0 0% 0 round 34px)' }], { duration: T.unfold, easing: EASE.water, fill: 'backwards' });
     pop.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T.focus, easing: EASE.soft, fill: 'backwards' });
-    await w(820);
+    await w(1150);
     on.style.backgroundColor = onBg; tap(S.center(on)); await w(240);
     pop.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T.leave, easing: EASE.soft, fill: 'forwards' }).onfinish = () => pop.remove();
     await S.to(key, opt);
@@ -450,11 +518,13 @@ let floatAt = 0;
 const inStep = all => { for (const a of document.getAnimations()) if (FLOATS.test(a.animationName || '') && (all || a.playState === 'running') && a.startTime !== floatAt) try { a.startTime = floatAt; } catch (e) {} };
 
 // a script that plays while its slide is up and stops cleanly when the slide leaves
+// how long a script lingers. one number for the whole deck
+const PACE = 1.25;
 function runner(o, fn) {
   let tok = 0;
   o.enter.push(() => {
     const t = ++tok; if (o.S) o.S.rung = false;
-    const w = ms => new Promise((res, rej) => after(ms, () => t === tok ? res() : rej('left')));
+    const w = ms => new Promise((res, rej) => after(ms >= 200 ? ms * PACE : ms, () => t === tok ? res() : rej('left')));
     // if a step of a script fails, the script starts its loop over, so a screen never freezes mid-flow
     (async () => { while (t === tok) { try { await fn(w); } catch (e) { if (e === 'left') return; console.error(e); await sleep(1200); } } })();
   });
