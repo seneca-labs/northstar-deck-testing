@@ -112,7 +112,7 @@ const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cl
 const box = (e, x, y, w, h, r) => { Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); if (r != null) e.style.borderRadius = typeof r === 'number' ? r + 'px' : r; return e; };
 const HOSTED = /github\.io$/.test(location.hostname) || /[?&]hosted/.test(location.search);
 const STILL = /[?&]still/.test(location.search);
-const VER = '1224i';
+const VER = '1224j';
 const slides = [];
 </script>
 <script src="drawers/left.js?v=1224i"></script>
@@ -183,7 +183,10 @@ function caption(o, words) { const c = el('div', 'abs', o.root); c.setAttribute(
 // ---- corrections that hold for a board wherever it shows ----
 const NIGHT = new Set(['listing', 'room', 'plants', 'thirsty', 'cart', 'eggs', 'm1', 'm2', 'm3', 'm4']);
 const pics = e => [e, ...e.querySelectorAll('div')].filter(d => /url\(/.test(d.style.backgroundImage)).sort((a, b) => (_px(b.style.width) || 0) * (_px(b.style.height) || 0) - (_px(a.style.width) || 0) * (_px(a.style.height) || 0));
-const putFilm = (e, name) => { if (!e) return; e.style.isolation = 'isolate'; if (getComputedStyle(e).position === 'static' && !e.style.position) e.style.position = 'relative'; e.style.overflow = 'hidden'; const c = FILMS.mount(name, e, { under: true }).c; c.style.zIndex = -1; };
+// the people on a call are pictures that move by themselves, over their first frame. no player opens, so there is nothing for a browser to
+// hold back, stall on or start again when a screen is redrawn
+const CALLS = n => 'vid/' + n + '_live.webp?v=' + VER;
+const putFilm = (e, name) => { if (!e) return; e.style.isolation = 'isolate'; if (getComputedStyle(e).position === 'static' && !e.style.position) e.style.position = 'relative'; e.style.overflow = 'hidden'; if (/^call_/.test(name)) { const p = document.createElement('div'); p.className = 'film'; p.style.backgroundImage = 'url(' + CALLS(name) + '), url(vid/' + name + '.webp?v=' + VER + ')'; p.style.zIndex = -1; e.insertBefore(p, e.firstChild); return; } const c = FILMS.mount(name, e, { under: true }).c; c.style.zIndex = -1; };
 window.dressBoard = (key, root) => {
   // north's lines break about three words sooner, so they read down the panel
   root.querySelectorAll('div').forEach(e => { const m = e.style.maxWidth, bg = e.style.backgroundColor; if (m === '340px' && /233, 233, 235/.test(bg)) e.style.maxWidth = '256px'; else if (m === '300px' && /233, 233, 235/.test(bg)) e.style.maxWidth = '246px'; else if (!e.children.length && e.style.fontSize === '16px' && e.style.lineHeight === '23px' && e.textContent.length > 24 && !e.style.maxWidth) e.style.maxWidth = '318px'; });
@@ -662,7 +665,7 @@ async function swipeUp(L, w, key) { const up = el('div', 'cur', L.el); Object.as
 
 // 12 slide 5.3: the apartment hunt, the room they furnish together, then the spaces they share once they live there
 { const o = productSlide(11); const S = o.S, R = o.root; o.keys = ['listing', 'room', 'plants', 'thirsty', 'cart', 'eggs'];
-  o.films = ['call_nia', 'call_man'];
+  o.assets = [...o.assets, CALLS('call_nia'), CALLS('call_man')];
   const cap = caption(o, { listing: 'a cloud browser opens the listing + Gemini 4 Neon reads the photos', room: "SAM 3 cuts out the lamp + Seedream 5.0 Pro matches the room's light" }), capReset = o.reset;
   const word = [...R.children].find(c => c.textContent.trim() === 'shareability'); if (word) word.remove();
   const keys = ['plants', 'thirsty', 'cart', 'eggs'], PG = [], PH = [];
@@ -867,7 +870,7 @@ async function swipeUp(L, w, key) { const up = el('div', 'cur', L.el); Object.as
 // 16 film: storyboard, the shot list and the script, then the edit, each in step with its shot of the crew
 { const o = slide(15), R = o.root, lap = laptopOf(o), S = live(lap.media, 1920, 1080); o.keys = ['story', 'shoot', 'edit']; o.S = S; o.cam = lap;
   const k15 = kit(14), inset = named(k15, 'media · jordan brand'), fb = wide(k15, 372); R.appendChild(fb); R.appendChild(inset); Object.assign(inset.style, { left: '1491px', top: '711px', backgroundImage: 'none', backgroundColor: '#707176' });
-  const CREW = reel(o, inset, ['flm1', 'flm2', 'flm3']); o.films.push('call_ama', 'call_two', 'beach'); floatUp(o, [inset], fb, AMP.film); { const was = o.reset; o.reset = () => { if (was) was(); CREW.cut(0); }; }
+  const CREW = reel(o, inset, ['flm1', 'flm2', 'flm3']); o.films.push('beach'); o.assets = [...o.assets, CALLS('call_ama'), CALLS('call_two')]; floatUp(o, [inset], fb, AMP.film); { const was = o.reset; o.reset = () => { if (was) was(); CREW.cut(0); }; }
   // picking a frame in the list puts that frame up: its picture, its number and its name
   const NOTES = { 3: ['the first copy comes off the press, and he reads it before the ink is dry', 'medium', '50mm', 'slow push', 'over his shoulder', '0:16', 'before dawn', 'the press coming to rest', 'mamadou: hold on his hands first, then come up to his face'], 7: ['three streets in one take, with the tower always over his shoulder', 'wide', '35mm', 'handheld', 'walking pace', '0:16', 'just after dusk', 'his steps on wet brick', 'mamadou: i will walk backwards ahead of him, so leave the street clear'] };
   const frame = (title, n) => { const t = S.find(title), row = t && rowOf(S, t); if (!row) return; const cur = (S._fr && S._fr.isConnected) ? S._fr : rowOf(S, 'memorial ame zion'), pic = pics(row)[0], view = S._vw && S._vw.isConnected ? S._vw : pics(S.root)[0]; S._fr = row; S._vw = view;
