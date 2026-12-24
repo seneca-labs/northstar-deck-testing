@@ -112,11 +112,11 @@ const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cl
 const box = (e, x, y, w, h, r) => { Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); if (r != null) e.style.borderRadius = typeof r === 'number' ? r + 'px' : r; return e; };
 const HOSTED = /github\.io$/.test(location.hostname) || /[?&]hosted/.test(location.search);
 const STILL = /[?&]still/.test(location.search);
-const VER = '1224j';
+const VER = '1224k';
 const slides = [];
 </script>
 <script src="drawers/left.js?v=1224i"></script>
-<script src="engine.js?v=1224i"></script>
+<script src="engine.js?v=1224k"></script>
 <script>
 // ---- the slides are the final deck's own code. each helper below finds a piece of a slide by its layer name ----
 const kit = i => parseHTML(SD[i].html);
@@ -203,7 +203,7 @@ window.dressBoard = (key, root) => {
   const put = (x, y, st) => { const e = at(root, x, y); if (e) Object.assign(e.style, st); };
   // the listing and the room are one screen: the call, the chat and the toolbar sit where they sit in both
   if (key === 'listing') { put(78, 266, { top: '466px', height: '582px' }); put(306, 282, { top: '482px' }); put(104, 300, { top: '500px', height: '441px' }); const call = at(parseBoard('room'), 138, 137); if (call) root.appendChild(call); }
-  if (key === 'room') { put(824, 171, { left: '811px', top: '70px' }); put(1068, 171, { left: '1055px', top: '70px' }); put(614, 295, { left: '601px', top: '266px' }); put(639, 970, { left: '640px', top: '1004px' }); }
+  if (key === 'room') { put(824, 171, { left: '811px', top: '70px' }); put(1068, 171, { left: '1055px', top: '70px' }); put(614, 295, { left: '601px', top: '350px' }); put(639, 970, { left: '640px', top: '1004px' }); }
   // the people on a call are talking
   if (key === 'listing' || key === 'room') { const call = at(root, 138, 137), p = call ? pics(call) : []; putFilm(p[0], 'call_nia'); putFilm(p[1], 'call_man'); }
   if (key === 'edit') { const all = pics(root), view = all[0], call = [...root.children].find(c => /^ama/.test(c.textContent.trim())), p = call ? pics(call) : []; putFilm(p[0], 'call_ama'); putFilm(p[1], 'call_two'); if (view && !(call && call.contains(view))) putFilm(view, 'beach'); }

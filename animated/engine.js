@@ -87,10 +87,12 @@ const FILMS = (() => {
   const file = f => 'vid/' + f.name + '.mp4?v=' + VER, from = f => f.plain || !f.url ? file(f) : f.url;
   const all = new Map(), line = []; let busy = 0;
   const get = name => { let f = all.get(name); if (!f) all.set(name, f = { name, url: null, plain: SAFARI, asked: false, spots: new Set(), manual: false, once: false, want: false }); return f; };
-  const next = () => { while (busy < 2 && line.length) { const f = line.shift(); if (f.url) continue; busy++; const src = file(f);
+  // the film on screen comes first. while it is still arriving nothing else is fetched, so it has the whole connection to itself
+  const waiting = () => { for (const f of all.values()) for (const s of f.spots) if (s.on && s.v && !s.v.error && s.v.readyState < 3) return true; return false; };
+  const next = () => { while (busy < 2 && line.length && !waiting()) { const f = line.shift(); if (f.url) continue; busy++; const src = file(f);
     fetch(src).then(x => { if (!x.ok) throw 0; return x.blob(); }).then(b => { f.url = URL.createObjectURL(b.type ? b : new Blob([b], { type: 'video/mp4' })); }).catch(() => { f.url = src; f.plain = true; }).then(() => { busy--; f.spots.forEach(s => { if (s.on && !s.v) play(s); }); next(); }); } };
-  // first: this film is needed now, so it goes to the front of the line
-  const load = (name, first) => { const f = get(name); if (f.url || STILL) return f; if (f.asked) { const i = line.indexOf(f); if (first && i > 0) { line.splice(i, 1); line.unshift(f); } } else { f.asked = true; first ? line.unshift(f) : line.push(f); } next(); return f; };
+  // first: this film is needed now, so it streams straight into its own player and isn't fetched a second time beside it
+  const load = (name, first) => { const f = get(name); if (f.url || STILL || first) return f; if (!f.asked) { f.asked = true; line.push(f); } next(); return f; };
   const make = s => { const v = s.v = document.createElement('video'); v.muted = v.defaultMuted = v.playsInline = true; v.loop = !s.f.once; v.preload = 'auto'; ['muted', 'playsinline', 'webkit-playsinline', 'disableremoteplayback', 'disablepictureinpicture'].forEach(a => v.setAttribute(a, '')); v.tabIndex = -1; v.style.opacity = 0; if (s.contain) v.style.objectFit = 'contain'; s.c.appendChild(v);
     // it shows itself once it has a frame to show. until then its first frame is already there, as a picture
     const up = () => { if (s.on || s.held) v.style.opacity = 1; }; v.addEventListener('playing', () => { if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(up); else setTimeout(up, 60); }); v.addEventListener('timeupdate', () => { if (v.currentTime > 0.08) up(); });
@@ -105,8 +107,9 @@ const FILMS = (() => {
   const sync = () => { if (DK.hold) return; all.forEach(f => { f.spots.forEach(s => { if (!s.c.isConnected) { if (++s.gone > 8) { shut(s); f.spots.delete(s); } return; } s.gone = 0; const want = f.manual ? f.want && up(s) : up(s);
       if (want && !s.on && !s.held) { s.seen = DK.t; play(s); } else if (!want && (s.on || s.held)) rest(s);
       else if (s.on && s.v && !document.hidden) { const v = s.v, t = v.currentTime; if (v.paused && !v.ended && v.readyState >= 2) roll(v);
-        // one that says it is playing and isn't moving is opened again
-        if (t !== s.was || v.ended || !v.src) { s.was = t; s.seen = DK.t; } else if (DK.t - s.seen > 1800) { s.seen = DK.t; shut(s); play(s); } } }); }); };
+        // one that has its picture and still isn't moving is opened again. one that is still arriving is left alone to arrive: opening it
+        // again would throw away what has come so far and start over
+        if (t !== s.was || v.ended || !v.src) { s.was = t; s.seen = DK.t; } else if (DK.t - s.seen > (v.readyState >= 3 ? 2500 : 20000)) { s.seen = DK.t; shut(s); play(s); } } }); }); next(); };
   const mount = (name, node, o) => { o = o || {}; const f = get(name), c = document.createElement('div'); c.className = 'film'; c.style.backgroundImage = 'url(vid/' + name + '.webp?v=' + VER + ')'; if (o.contain) { c.style.backgroundSize = 'contain'; c.style.backgroundRepeat = 'no-repeat'; c.style.backgroundColor = '#000'; } if (o.under) node.insertBefore(c, node.firstChild); else node.appendChild(c);
     const s = { f, c, v: null, on: false, held: false, gone: 0, contain: !!o.contain, at: DK.t + (o.after || 0) }; f.spots.add(s); load(name); return { f, c, s, name }; };
   const one = n => { const f = all.get(n); if (!f) return null; for (const s of f.spots) if (s.v && s.c.isConnected && (s.on || s.held)) return s.v; return null; };
