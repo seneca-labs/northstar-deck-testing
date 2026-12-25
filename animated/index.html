@@ -5,10 +5,16 @@
 <title>northstar deck</title>
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<script>
+// safari draws every piece that moves at the size it is laid out, times the phone's sharpness, and pays no attention to it being scaled
+// down in the page. laid out at 1920 and shrunk to a phone, each floating layer was 5760 across, and the tab ran out of memory. it does
+// pay attention to the zoom of the page itself, so on a phone or tablet the page is laid out at the deck's own width and the browser fits it
+if (matchMedia('(pointer: coarse)').matches) document.querySelector('meta[name=viewport]').content = 'width=1920, minimum-scale=0.1';
+</script>
 <link rel="stylesheet" href="board.css">
 <style>
   html, body { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }
-  html { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  html { touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   #wrap { position: fixed; inset: 0; overflow: hidden; background: #000; }
   /* the sky runs edge to edge behind the slide, whatever the window's shape */
   #skyT, #skyB { position: absolute; left: 0; width: 100%; }
@@ -97,11 +103,16 @@
   #rev input { all: unset; width: 190px; height: 34px; padding: 0 12px; border-radius: 999px; background: #FFFFFF14; font: inherit; color: #fff; }
   #rev input::placeholder { color: #FFFFFF80; }
   @media (max-width: 760px) { #rev input, #rev .where { display: none; } }
+  .lite #rev input, .lite #rev .where { display: none; }
+  /* what sits on the page and not on the slide keeps its own size, whatever the page's zoom */
+  .lite #count { font-size: calc(12px * var(--page, 1)); right: calc(18px * var(--page, 1)); top: calc(14px * var(--page, 1)); }
+  .lite #rev { transform: translateX(-50%) scale(var(--page, 1)); transform-origin: 50% 100%; }
 </style>
 </head>
 <body>
 <script src="slides-data.js?v=1224m"></script>
 <script src="boards-data.js?v=1224l"></script>
+<script src="pics/s/list.js?v=1224n"></script>
 <script src="body-data.js?v=1224i"></script>
 <div id="wrap"><div id="skyT"></div><div id="skyB"></div><div id="sky"></div><canvas id="rain"></canvas><div id="fit"></div></div>
 <div id="count"></div>
@@ -112,11 +123,11 @@ const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cl
 const box = (e, x, y, w, h, r) => { Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); if (r != null) e.style.borderRadius = typeof r === 'number' ? r + 'px' : r; return e; };
 const HOSTED = /github\.io$/.test(location.hostname) || /[?&]hosted/.test(location.search);
 const STILL = /[?&]still/.test(location.search);
-const VER = '1224m';
+const VER = '1224n';
 const slides = [];
 </script>
 <script src="drawers/left.js?v=1224i"></script>
-<script src="engine.js?v=1224k"></script>
+<script src="engine.js?v=1224n"></script>
 <script>
 // ---- the slides are the final deck's own code. each helper below finds a piece of a slide by its layer name ----
 const kit = i => parseHTML(SD[i].html);
@@ -233,7 +244,7 @@ const WORKS = { chest: { says: ['chest', 'shoulders'] }, curls: { says: ['biceps
 // each exercise is 48 drawings of one body, from the start of the lift to the top of it, on one sheet. a moment between two of them is
 // both of them, each by its share, so the lift has no steps in it
 const LIFT = { chest: 'pics/fig/press.webp', curls: 'pics/fig/curls.webp' }, SHEET = {};
-const sheet = k => { if (!SHEET[k]) { const im = SHEET[k] = new Image(); im.decoding = 'async'; im.src = LIFT[k] + '?v=' + VER; } return SHEET[k]; };
+const sheet = k => { if (!SHEET[k]) { const im = SHEET[k] = new Image(); im.decoding = 'async'; im.src = (LITE ? LIFT[k].replace('fig', 's') : LIFT[k]) + '?v=' + VER; } return SHEET[k]; };
 function figure(node, what) {
   const FW = 400, FH = 462, N = 48, ACROSS = 8, DOWN = 6; node.textContent = ''; Object.assign(node.style, { backgroundImage: 'none', backgroundColor: '#4B6682', overflow: 'hidden', isolation: 'isolate' });
   const mk = () => { const c = document.createElement('canvas'); c.width = FW; c.height = FH; Object.assign(c.style, { position: 'absolute', left: '50%', bottom: 0, height: '100%', aspectRatio: FW + ' / ' + FH, translate: '-50% 0', transition: 'opacity 700ms ' + EASE.soft }); node.appendChild(c); return c; };
@@ -925,7 +936,10 @@ stars(slide(20));
 let cur = -1, shown = null, pending = null, timer = null, skyNow = ''; FILMS.here = () => shown;
 const GENTLE = 'cubic-bezier(.45,0,.35,1)';
 const count = document.getElementById('count');
+// how many of the page's pixels make one of the phone's own
+const PAGE = () => window.visualViewport && visualViewport.scale > 0.05 ? Math.max(1, 1 / visualViewport.scale) : 1;
 function fit() {
+  document.documentElement.style.setProperty('--page', PAGE());
   const W = WR.clientWidth, H = WR.clientHeight, s = Math.min(W / 1920, H / 1080), ox = (W - 1920 * s) / 2, oy = (H - 1080 * s) / 2;
   F.style.transform = 'translate(' + ox + 'px, ' + oy + 'px) scale(' + s + ')';
   Object.assign(SKY.style, { top: oy + 'px', height: 1080 * s + 'px' });
@@ -976,7 +990,7 @@ function travel(A, B) { if (asleep()) return; const g = B.g, [dx, dy, k] = g._t 
 // one and lifts away
 const filmIn = e => { for (const f of FILMS.all.values()) for (const s of f.spots) if (e.contains(s.c) && getComputedStyle(s.c).visibility !== 'hidden' && effOp(s.c, e) > 0.5) return s; return null; };
 const effOp = (e, top) => { let o = 1; while (e && e !== top) { o *= +getComputedStyle(e).opacity; e = e.parentElement; } return o; };
-function lastFrame(e) { const s = filmIn(e); if (!s) return null; const w = s.c.offsetWidth, h = s.c.offsetHeight, c = document.createElement('canvas'), v = s.v; c.width = w * 1.5; c.height = h * 1.5; c._film = s.f.name; c._r = getComputedStyle(s.c.parentElement).borderRadius;
+function lastFrame(e) { const s = filmIn(e); if (!s) return null; const w = s.c.offsetWidth, h = s.c.offsetHeight, c = document.createElement('canvas'), v = s.v; c.width = w * (LITE ? 0.75 : 1.5); c.height = h * (LITE ? 0.75 : 1.5); c._film = s.f.name; c._r = getComputedStyle(s.c.parentElement).borderRadius;
   if (!v || v.readyState < 2) return null; const k = Math.max(c.width / v.videoWidth, c.height / v.videoHeight), W = v.videoWidth * k, H = v.videoHeight * k; try { c.getContext('2d').drawImage(v, (c.width - W) / 2, (c.height - H) / 2, W, H); } catch (x) { return null; } return c; }
 function go(n) {
   n = Math.max(0, Math.min(slides.length - 1, n));
@@ -1087,7 +1101,7 @@ addEventListener('keydown', e => {
 });
 WR.addEventListener('click', e => { if (MAP.open) { MAP.close(); return; } nav(e.clientX < WR.clientWidth * 0.12 ? -1 : 1); });
 { let x = 0, y = 0, t = 0; WR.addEventListener('touchstart', e => { const p = e.changedTouches[0]; x = p.clientX; y = p.clientY; t = performance.now(); }, { passive: true });
-  WR.addEventListener('touchend', e => { if (MAP.open) return; const p = e.changedTouches[0], dx = p.clientX - x, dy = p.clientY - y; if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.4 && performance.now() - t < 900) { e.preventDefault(); nav(dx < 0 ? 1 : -1); } }, { passive: false }); }
+  WR.addEventListener('touchend', e => { if (MAP.open) return; const p = e.changedTouches[0], dx = p.clientX - x, dy = p.clientY - y; if (Math.abs(dx) > 42 * PAGE() && Math.abs(dx) > Math.abs(dy) * 1.4 && performance.now() - t < 900) { if (e.cancelable) e.preventDefault(); nav(dx < 0 ? 1 : -1); } }, { passive: false }); }
 addEventListener('mousemove', flash2);
 addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); if (window.visualViewport) visualViewport.addEventListener('resize', fit); fit(); setTimeout(fit, 400);
 </script>

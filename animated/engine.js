@@ -31,6 +31,8 @@ const sleep = ms => new Promise(r => after(ms, r));
 // a phone draws less at once: nothing inside a screen is blurred while it moves, so every move keeps its frames
 const LITE = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560 || /[?&]lite/.test(location.search);
 if (LITE) document.documentElement.classList.add('lite');
+// a phone opens its pictures at a size it can show. one that opens at 1700 across costs the same memory however small it is drawn
+if (LITE && window.SMALL) { const small = t => t.replace(/pics\/([\w-]+)\.webp/g, (m, n) => SMALL.has(n) ? 'pics/s/' + n + '.webp' : m); [...Object.values(SD), ...Object.values(BD)].forEach(d => { if (d.html) d.html = small(d.html); if (d.assets) d.assets = d.assets.map(small); }); }
 const inStage = e => !!(e.closest && e.closest('.stage'));
 
 // ---- skies ----
@@ -92,7 +94,8 @@ const FILMS = (() => {
   const next = () => { while (busy < 2 && line.length && !waiting()) { const f = line.shift(); if (f.url) continue; busy++; const src = file(f);
     fetch(src).then(x => { if (!x.ok) throw 0; return x.blob(); }).then(b => { f.url = URL.createObjectURL(b.type ? b : new Blob([b], { type: 'video/mp4' })); }).catch(() => { f.url = src; f.plain = true; }).then(() => { busy--; f.spots.forEach(s => { if (s.on && !s.v) play(s); }); next(); }); } };
   // first: this film is needed now, so it streams straight into its own player and isn't fetched a second time beside it
-  const load = (name, first) => { const f = get(name); if (f.url || STILL || first) return f; if (!f.asked) { f.asked = true; line.push(f); } next(); return f; };
+  // safari plays a film from its address and never from a copy, so there a copy is only weight
+  const load = (name, first) => { const f = get(name); if (f.url || STILL || first || SAFARI) return f; if (!f.asked) { f.asked = true; line.push(f); } next(); return f; };
   const make = s => { const v = s.v = document.createElement('video'); v.muted = v.defaultMuted = v.playsInline = true; v.loop = !s.f.once; v.preload = 'auto'; ['muted', 'playsinline', 'webkit-playsinline', 'disableremoteplayback', 'disablepictureinpicture'].forEach(a => v.setAttribute(a, '')); v.tabIndex = -1; v.style.opacity = 0; if (s.contain) v.style.objectFit = 'contain'; s.c.appendChild(v);
     // it shows itself once it has a frame to show. until then its first frame is already there, as a picture
     const up = () => { if (s.on || s.held) v.style.opacity = 1; }; v.addEventListener('playing', () => { if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(up); else setTimeout(up, 60); }); v.addEventListener('timeupdate', () => { if (v.currentTime > 0.08) up(); });
@@ -111,7 +114,7 @@ const FILMS = (() => {
         // again would throw away what has come so far and start over
         if (t !== s.was || v.ended || !v.src) { s.was = t; s.seen = DK.t; } else if (DK.t - s.seen > (v.readyState >= 3 ? 2500 : 20000)) { s.seen = DK.t; shut(s); play(s); } } }); }); next(); };
   const mount = (name, node, o) => { o = o || {}; const f = get(name), c = document.createElement('div'); c.className = 'film'; c.style.backgroundImage = 'url(vid/' + name + '.webp?v=' + VER + ')'; if (o.contain) { c.style.backgroundSize = 'contain'; c.style.backgroundRepeat = 'no-repeat'; c.style.backgroundColor = '#000'; } if (o.under) node.insertBefore(c, node.firstChild); else node.appendChild(c);
-    const s = { f, c, v: null, on: false, held: false, gone: 0, contain: !!o.contain, at: DK.t + (o.after || 0) }; f.spots.add(s); load(name); return { f, c, s, name }; };
+    const s = { f, c, v: null, on: false, held: false, gone: 0, contain: !!o.contain, at: DK.t + (o.after || 0) }; f.spots.add(s); if (!LITE) load(name); return { f, c, s, name }; };
   const one = n => { const f = all.get(n); if (!f) return null; for (const s of f.spots) if (s.v && s.c.isConnected && (s.on || s.held)) return s.v; return null; };
   // if a browser holds a film back until someone touches the page, the next press starts it
   ['pointerdown', 'touchend', 'keydown', 'click'].forEach(k => addEventListener(k, () => { if (!DK.hold) all.forEach(f => f.spots.forEach(s => { if (s.on && s.v && s.v.paused && !s.v.ended) roll(s.v); })); }, { capture: true, passive: true }));
