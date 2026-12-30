@@ -38,7 +38,7 @@ const inStage = e => !!(e.closest && e.closest('.stage'));
 // ---- skies ----
 // one sky turns into the next the way the product does it. the horizon turns a touch before the corners, and both skies open outward from
 // it, up and down alike, so the new color seems to come forward out of the distance. each color goes straight round the wheel to the next,
-// with no third color on the way, and nothing dissolves
+// with no third color on the way, and nothing dissolves. a way that would go by green goes straight across instead
 const SKIES = (() => {
   const N = 96, HZ = 0.54, W = LITE ? 28 : 64, HH = LITE ? 72 : 120, seen = new Map(), un = c => (c /= 255) <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4), gam = c => c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055, clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
   const lab = ([R, G, B]) => { R = un(R); G = un(G); B = un(B); const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B), m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B), s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
@@ -69,7 +69,7 @@ const SKIES = (() => {
         // the two halves are the same, so one of them is worked out and set down twice
         for (let x = 0; x < W / 2; x++) { const i = y * W + x, p = (y0 * W + x) * 3, q = p + W * 3, k = DRIFT(clamp((t - LAG[i] * late) / (1 - late))), L0 = A[p] + (A[q] - A[p]) * fy, a0 = A[p + 1] + (A[q + 1] - A[p + 1]) * fy, b0 = A[p + 2] + (A[q + 2] - A[p + 2]) * fy;
           let a = a0 + (B[1] - a0) * k, b = b0 + (B[2] - b0) * k; const Ca = Math.hypot(a0, b0), m = clamp((Math.min(Ca, Cb) - 0.006) / 0.03);
-          if (m > 0) { const ha = Math.atan2(b0, a0); let dh = hb - ha; if (dh > Math.PI) dh -= 2 * Math.PI; else if (dh < -Math.PI) dh += 2 * Math.PI; const n = m * clamp((Math.PI - Math.abs(dh)) / 1.1), h = ha + dh * k, C = Ca + (Cb - Ca) * k; a += (C * Math.cos(h) - a) * n; b += (C * Math.sin(h) - b) * n; }
+          if (m > 0) { const ha = Math.atan2(b0, a0); let dh = hb - ha; if (dh > Math.PI) dh -= 2 * Math.PI; else if (dh < -Math.PI) dh += 2 * Math.PI; const by = ((ha + dh / 2) * 180 / Math.PI + 720) % 360, n = m * clamp((Math.PI - Math.abs(dh)) / 1.1) * (Math.abs(dh) < 0.5 ? 1 : clamp((Math.abs(by - 155) - 30) / 25)), h = ha + dh * k, C = Ca + (Cb - Ca) * k; a += (C * Math.cos(h) - a) * n; b += (C * Math.sin(h) - b) * n; }
           const L = L0 + (B[0] - L0) * k; for (const X of [x, W - 1 - x]) { const j = (y * W + X) * 3, u = (y * W + X) * 4; F[j] = L; F[j + 1] = a; F[j + 2] = b; if (X === x) rgb(L + glow, a, b, px, u); else { const o = (y * W + x) * 4; px[u] = px[o]; px[u + 1] = px[o + 1]; px[u + 2] = px[o + 2]; } px[u + 3] = 255; } } }
       g.putImageData(img, 0, 0); if (each && (!LITE || t >= 1 || (beat = (beat + 1) % 3) === 1)) { const css = n => 'linear-gradient(90deg,' + [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1].map(x => { const i = (n * W + Math.round(x * (W - 1))) * 4; return 'rgb(' + px[i] + ',' + px[i + 1] + ',' + px[i + 2] + ')'; }) + ')'; each(css(0), css(HH - 1)); } };
     draw(0); host.appendChild(c);

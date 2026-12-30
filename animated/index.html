@@ -132,11 +132,11 @@ const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cl
 const box = (e, x, y, w, h, r) => { Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); if (r != null) e.style.borderRadius = typeof r === 'number' ? r + 'px' : r; return e; };
 const HOSTED = /github\.io$/.test(location.hostname) || /[?&]hosted/.test(location.search);
 const STILL = /[?&]still/.test(location.search);
-const VER = '1229a';
+const VER = '1229b';
 const slides = [];
 </script>
 <script src="drawers/left.js?v=1224i"></script>
-<script src="engine.js?v=1229a"></script>
+<script src="engine.js?v=1229b"></script>
 <script>
 // ---- the slides are the final deck's own code. each helper below finds a piece of a slide by its layer name ----
 const kit = i => parseHTML(SD[i].html);
@@ -629,13 +629,13 @@ const trail = (S, w, keys, to, opt) => S.drawer(w, keys.map(k => [RING[k][0], RI
 async function swipeUp(L, w, key) { const up = el('div', 'cur', L.el); Object.assign(up.style, { left: '960px', top: '820px' }); up.animate([{ translate: '0 0', opacity: 0 }, { translate: '0 -40px', opacity: 1, offset: 0.2 }, { translate: '0 -300px', opacity: 1, offset: 0.7 }, { translate: '0 -360px', opacity: 0 }], { duration: 1000, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'both' }).onfinish = () => up.remove(); await w(260);
   await L.to(key, { space: true, quick: true }); const W = [...L.root.children].filter(c => _px(c.style.top) > 100 && L.box(c).h > 200); if (asleep()) return; W.forEach(c => { c.getAnimations().forEach(a => { if (!a.animationName) a.cancel(); }); const row = Math.round((L.box(c).y - 175) / 290); c.animate([{ translate: '0 ' + (110 + row * 26) + 'px', opacity: 0 }, { translate: '0 0', opacity: +getComputedStyle(c).opacity }], { duration: 1300, delay: row * 130, easing: 'cubic-bezier(.22,.7,.2,1)', fill: 'backwards' }); }); }
 
-// 9 slide 5: the way in. what you use, what north reads, what you spend time on, then home, and three moments opened from the drawer.
-// it is one film in the laptop, drawn with the product's own screens. it is dusk in there and night around it
+// 9 slide 5: the way in. north reads his chats and makes his spaces, then home, and three moments opened from the drawer, each on its own
+// sky. it is one film in the laptop, drawn with the product's own screens
 { const o = slide(8), R = o.root, lap = laptopOf(o), m = lap.media;
   shift(lap, HOME.x - _px(m.style.left), HOME.y - _px(m.style.top)); o.lap = o.cam = lap;
   [...R.children].forEach(c => { if (c.textContent.trim() === 'product') Object.assign(c.style, { left: '774px', top: '67px', width: '915px' }); });
   film(o, screenOf(m), 'wayin');
-  const WORDS = { in: 'Google embeddings + Gemini 4 Neon organize his activity', home: 'Google embeddings + Gemini 4 Neon organize his activity', chord: 'Basic Pitch hears the chord + Claude Sonnet 5.5 explains it', bookcase: 'Gemini 4 Neon reads the manual + Claude Sonnet 5.5 builds each step in Blender', polaris: 'Claude Sonnet 5.5 writes the site + Gemini 4 Neon checks how it looks' }, WHEN = [[0, 'in'], [24.9, 'home'], [28.7, 'chord'], [34.3, 'bookcase'], [40.4, 'polaris'], [45.8, 'home']];
+  const WORDS = { in: 'Google embeddings + Gemini 4 Neon organize his activity', home: 'Google embeddings + Gemini 4 Neon organize his activity', chord: 'Basic Pitch hears the chord + Claude Sonnet 5.5 explains it', bookcase: 'Gemini 4 Neon reads the manual + Claude Sonnet 5.5 builds each step in Blender', polaris: 'Claude Sonnet 5.5 writes the site + Gemini 4 Neon checks how it looks' }, WHEN = [[0, 'in'], [12.0, 'home'], [16.6, 'chord'], [23.7, 'bookcase'], [31.9, 'polaris'], [39.6, 'home']];
   const S = o.S = {}, c = caption(o, WORDS); o.S = null;
   runner(o, async w => { const t = FILMS.time('wayin'); let k = 'in'; for (const [at, n] of WHEN) if (t >= at) k = n; S.onkey(k); await w(150); });
 }
