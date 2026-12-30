@@ -36,46 +36,45 @@ if (LITE && window.SMALL) { const small = t => t.replace(/pics\/([\w-]+)\.webp/g
 const inStage = e => !!(e.closest && e.closest('.stage'));
 
 // ---- skies ----
-// one sky turns into the next the way the evening does. nothing dissolves: every color travels round the wheel to where it is going,
-// blue through violet and rose to orange. the new color wells up from deep behind the middle of the horizon and pushes the old one out to
-// the upper corners, which hold on to it longest. what is standing in front stays put, and catches the new light a beat later
+// one sky turns into the next the way the product does it. the horizon turns a touch before the corners, and both skies open outward from
+// it, up and down alike, so the new color seems to come forward out of the distance. each color goes straight round the wheel to the next,
+// with no third color on the way, and nothing dissolves
 const SKIES = (() => {
-  const N = 96, seen = new Map(), un = c => (c /= 255) <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4), re = c => Math.round(255 * Math.min(1, Math.max(0, c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)));
+  const N = 96, HZ = 0.54, W = LITE ? 28 : 64, HH = LITE ? 72 : 120, seen = new Map(), un = c => (c /= 255) <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4), gam = c => c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055, clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
   const lab = ([R, G, B]) => { R = un(R); G = un(G); B = un(B); const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B), m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B), s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
     return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s]; };
-  const rgb = ([L, a, b]) => { const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3; return [re(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s), re(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s), re(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s)]; };
+  const GAM = Float32Array.from({ length: 4097 }, (_, i) => gam(i / 4096) * 255), tone = v => GAM[Math.max(0, Math.min(4096, v * 4096)) | 0];
+  const rgb = (L, a, b, out, at) => { const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3; out[at] = tone(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s); out[at + 1] = tone(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s); out[at + 2] = tone(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s); };
   const hex = c => c[0] === '#' ? [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16)) : c.match(/[\d.]+/g).slice(0, 3).map(Number);
   // a sky as its rows, from the top to the ground
   const rows = bg => { if (seen.has(bg)) return seen.get(bg); let out = null; const i = (bg || '').lastIndexOf('linear-gradient('), g = i < 0 ? '' : bg.slice(i), ang = g.match(/(-?[\d.]+)deg/), st = [...g.matchAll(/(#[0-9a-f]{6}|rgba?\([^)]*\))\s+([\d.]+)%/gi)].map(m => [lab(hex(m[1])), +m[2] / 100]);
     if (st.length > 1 && (!ang || Math.abs(+ang[1] - 180) < 1)) out = Array.from({ length: N }, (_, n) => { const y = n / (N - 1); let j = st.findIndex(q => q[1] >= y); if (j < 0) return st[st.length - 1][0]; if (!j) return st[0][0]; const a = st[j - 1], b = st[j], k = (y - a[1]) / (b[1] - a[1] || 1); return a[0].map((v, c) => v + (b[0][c] - v) * k); });
     seen.set(bg, out); return out; };
-  const H = 180 / Math.PI, mod = x => ((x % 360) + 360) % 360, green = h => h > 105 && h < 215;
-  // the way round, for a whole sky at once: the row with the most color picks the direction, never by way of green, and every other row
-  // goes the same way as the one beside it, so no line shows. a row that is nearly gray at either end has no hue to travel, and just eases over
-  const ways = (A, B) => { const P = A.map((a, i) => { const b = B[i]; return [a, b, Math.hypot(a[1], a[2]), Math.hypot(b[1], b[2]), mod(Math.atan2(a[2], a[1]) * H), mod(Math.atan2(b[2], b[1]) * H)]; }), near = (d, to) => d + 360 * Math.round((to - d) / 360), low = p => Math.min(p[2], p[3]);
-    let k = 0; P.forEach((p, i) => { if (low(p) > low(P[k])) k = i; }); const D = []; let d = mod(P[k][5] - P[k][4] + 180) - 180; if (!green(P[k][4]) && !green(P[k][5]) && green(mod(P[k][4] + d / 2))) d += d > 0 ? -360 : 360; D[k] = d;
-    for (let i = k + 1; i < N; i++) D[i] = near(P[i][5] - P[i][4], D[i - 1]); for (let i = k - 1; i >= 0; i--) D[i] = near(P[i][5] - P[i][4], D[i + 1]);
-    return P.map((p, i) => { const x = Math.min(1, Math.max(0, (low(p) - 0.02) / 0.03)); return { a: p[0], b: p[1], ca: p[2], cb: p[3], h: p[4], d: D[i], k: x * x * (3 - 2 * x) }; }); };
-  // how far each place is from where the light comes up, on a small picture of the sky that is stretched over the whole of it. there is no edge
-  // to it anywhere, only a long soft swell
-  const COLS = 48, SOFT = 1.05, REACH = 2.1, FAR = Float32Array.from({ length: N * COLS }, (_, i) => Math.hypot(((i % COLS) / (COLS - 1) - 0.5) * 0.62, 1.1 - Math.floor(i / COLS) / (N - 1)) - 0.1);
+  const band = (a, y) => { const q = clamp(y) * (N - 1), i = Math.min(N - 2, Math.floor(q)), k = q - i; return a[i].map((v, n) => v + (a[i + 1][n] - v) * k); };
+  // the pace of it: cubic-bezier(.32, .04, .36, 1)
+  const DR = Float32Array.from({ length: 1026 }, (_, i) => { const x = Math.min(1, i / 1024); let lo = 0, hi = 1; for (let n = 0; n < 24; n++) { const t = (lo + hi) / 2, X = 3 * (1 - t) * (1 - t) * t * 0.32 + 3 * (1 - t) * t * t * 0.36 + t * t * t; if (X < x) lo = t; else hi = t; } const t = (lo + hi) / 2; return 3 * (1 - t) * (1 - t) * t * 0.04 + 3 * (1 - t) * t * t + t * t * t; }), DRIFT = t => { const q = t * 1024, i = q | 0; return DR[i] + (DR[i + 1] - DR[i]) * (q - i); };
+  const LAG = Float32Array.from({ length: W * HH }, (_, i) => { const d = Math.min(1, Math.hypot(((i % W) / (W - 1) - 0.5) * 0.42, (Math.floor(i / W) / (HH - 1) - HZ) * 1.5) / 0.82); return d * d * (3 - 2 * d); });
   const layer = (host, cls, bg) => { const l = el('div', cls, host); l.style.backgroundImage = bg; return l; };
   // host holds the sky. each(top, ground) is told the two end colors as they go
-  const turn = (host, cls, bg, ms, each) => { const was = host._sky || {}; if (was.stop) was.stop(); const A = was.now ? was.now.map(a => [...a]) : rows(was.bg), B = rows(bg), me = host._sky = { bg, now: null, stop: null }, ends = R => { if (each) each('rgb(' + rgb(R[0]) + ')', 'rgb(' + rgb(R[N - 1]) + ')'); };
+  const turn = (host, cls, bg, ms, each) => { const was = host._sky || {}; if (was.stop) was.stop(); const A0 = rows(was.bg), Z = rows(bg), me = host._sky = { bg, F: null, stop: null };
+    const flat = R => { if (!each) return; const c = [0, 0, 0], say = r => { rgb(r[0], r[1], r[2], c, 0); return 'rgb(' + c.map(Math.round) + ')'; }; each(say(R[0]), say(R[N - 1])); };
     const clear = l => [...host.children].forEach(c => { if (c !== l) c.remove(); });
-    if (!ms || asleep() || !was.bg) { clear(layer(host, cls, bg)); if (B) ends(B); return; }
-    if (!A || !B) { const l = layer(host, cls, bg); if (B) ends(B); l.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms * 0.6, easing: EASE.soft }).onfinish = () => { while (l.previousElementSibling) l.previousElementSibling.remove(); }; return; }
-    const W = ways(A.map(a => [...a]), B), c = document.createElement('canvas'), g = c.getContext('2d'), img = g.createImageData(COLS, N), R = A.map(a => [...a]), px = img.data; c.className = cls; c.width = COLS; c.height = N; Object.assign(c.style, { position: 'absolute', inset: 0, width: '100%', height: '100%' }); me.now = R;
-    const t0 = DK.t, q = [0, 0, 0];
-    // one row at one point of its way
-    const at = (w, p) => { const C = w.ca + (w.cb - w.ca) * p, h = (w.h + w.d * p) / H, k = w.k; q[0] = w.a[0] + (w.b[0] - w.a[0]) * p; q[1] = (w.a[1] + (w.b[1] - w.a[1]) * p) * (1 - k) + C * Math.cos(h) * k; q[2] = (w.a[2] + (w.b[2] - w.a[2]) * p) * (1 - k) + C * Math.sin(h) * k; return q; };
-    const draw = t => { const go = (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t)) * 0.55 + t * 0.45; for (let n = 0; n < N; n++) for (let x = 0; x < COLS / 2; x++) { const d = FAR[n * COLS + x], u = Math.min(1, Math.max(0, (go * REACH - d) / SOFT)), p = u * u * (3 - 2 * u), v = at(W[n], p);
-        v[0] += 0.05 * p * (1 - p) * Math.max(0, 1 - d); const l = rgb(v); if (x === COLS / 4) { R[n][0] = q[0]; R[n][1] = q[1]; R[n][2] = q[2]; }
-        for (const X of [x, COLS - 1 - x]) { const i = (n * COLS + X) * 4; px[i] = l[0]; px[i + 1] = l[1]; px[i + 2] = l[2]; px[i + 3] = 255; } }
-      g.putImageData(img, 0, 0); if (each) { const css = n => 'linear-gradient(90deg,' + [0, 6, 12, 18, 24, 29, 35, 41, 47].map(x => { const i = (n * COLS + x) * 4; return 'rgb(' + px[i] + ',' + px[i + 1] + ',' + px[i + 2] + ')'; }) + ')'; each(css(0), css(N - 1)); } };
+    if (!ms || asleep() || !was.bg) { clear(layer(host, cls, bg)); if (Z) flat(Z); return; }
+    if ((!A0 && !was.F) || !Z) { const l = layer(host, cls, bg); if (Z) flat(Z); l.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms * 0.6, easing: EASE.soft }).onfinish = () => { while (l.previousElementSibling) l.previousElementSibling.remove(); }; return; }
+    const A = new Float32Array(W * HH * 3); if (was.F) A.set(was.F); else for (let y = 0; y < HH; y++) { const a = band(A0, y / (HH - 1)); for (let x = 0; x < W; x++) A.set(a, (y * W + x) * 3); }
+    const F = me.F = new Float32Array(A), c = document.createElement('canvas'), g = c.getContext('2d'), img = g.createImageData(W, HH), px = img.data; c.className = cls; c.width = W; c.height = HH; Object.assign(c.style, { position: 'absolute', inset: 0, width: '100%', height: '100%' });
+    const t0 = DK.t, late = 0.18; let beat = 0;
+    const draw = t => { const open = DRIFT(t), za = 1 / (1 + 0.16 * open), zb = 1.16 - 0.16 * open, lift = 0.022 * Math.sin(Math.PI * t);
+      for (let y = 0; y < HH; y++) { const v = y / (HH - 1), B = band(Z, HZ + (v - HZ) * zb), Cb = Math.hypot(B[1], B[2]), hb = Math.atan2(B[2], B[1]), ya = clamp(HZ + (v - HZ) * za) * (HH - 1), y0 = Math.min(HH - 2, Math.floor(ya)), fy = ya - y0, glow = lift * Math.exp(-(((v - HZ) * 3.2) ** 2));
+        // the two halves are the same, so one of them is worked out and set down twice
+        for (let x = 0; x < W / 2; x++) { const i = y * W + x, p = (y0 * W + x) * 3, q = p + W * 3, k = DRIFT(clamp((t - LAG[i] * late) / (1 - late))), L0 = A[p] + (A[q] - A[p]) * fy, a0 = A[p + 1] + (A[q + 1] - A[p + 1]) * fy, b0 = A[p + 2] + (A[q + 2] - A[p + 2]) * fy;
+          let a = a0 + (B[1] - a0) * k, b = b0 + (B[2] - b0) * k; const Ca = Math.hypot(a0, b0), m = clamp((Math.min(Ca, Cb) - 0.006) / 0.03);
+          if (m > 0) { const ha = Math.atan2(b0, a0); let dh = hb - ha; if (dh > Math.PI) dh -= 2 * Math.PI; else if (dh < -Math.PI) dh += 2 * Math.PI; const n = m * clamp((Math.PI - Math.abs(dh)) / 1.1), h = ha + dh * k, C = Ca + (Cb - Ca) * k; a += (C * Math.cos(h) - a) * n; b += (C * Math.sin(h) - b) * n; }
+          const L = L0 + (B[0] - L0) * k; for (const X of [x, W - 1 - x]) { const j = (y * W + X) * 3, u = (y * W + X) * 4; F[j] = L; F[j + 1] = a; F[j + 2] = b; if (X === x) rgb(L + glow, a, b, px, u); else { const o = (y * W + x) * 4; px[u] = px[o]; px[u + 1] = px[o + 1]; px[u + 2] = px[o + 2]; } px[u + 3] = 255; } } }
+      g.putImageData(img, 0, 0); if (each && (!LITE || t >= 1 || (beat = (beat + 1) % 3) === 1)) { const css = n => 'linear-gradient(90deg,' + [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1].map(x => { const i = (n * W + Math.round(x * (W - 1))) * 4; return 'rgb(' + px[i] + ',' + px[i + 1] + ',' + px[i + 2] + ')'; }) + ')'; each(css(0), css(HH - 1)); } };
     draw(0); host.appendChild(c);
-    const step = () => { const t = Math.min(1, (DK.t - t0) / ms); draw(t); if (t < 1) return; stop(); me.now = null; me.stop = null; const l = layer(host, cls, bg); ends(B); if (asleep()) return clear(l); l.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 }).onfinish = () => { while (l.previousElementSibling) l.previousElementSibling.remove(); }; };
-    const stop = repeat(LITE ? 32 : 16, step); me.stop = stop; };
+    const step = () => { const t = Math.min(1, (DK.t - t0) / ms); draw(t); if (t < 1) return; stop(); me.F = null; me.stop = null; const l = layer(host, cls, bg); flat(Z); if (asleep()) return clear(l); l.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 }).onfinish = () => { while (l.previousElementSibling) l.previousElementSibling.remove(); }; };
+    const stop = repeat(LITE ? 40 : 16, step); me.stop = stop; };
   return { turn, rows };
 })();
 
@@ -198,7 +197,7 @@ function stage(scr, bw, bh, touch) {
       if (Math.abs(b.w - 36) <= 6 && Math.abs(b.h - 5) <= 2) { R.handle = c; continue; }
       if (g && b.h <= 92 && [...c.querySelectorAll('div')].some(d => !d.children.length && PLACEHOLDER.test(d.textContent.trim()))) { R.composer = c; continue; }
       if (c.style.maskImage && c.style.flexDirection === 'column' && b.w >= 380 && b.w <= 560 && b.x < bw * 0.3) { if (!R.thread) R.thread = c; continue; }
-      if (g && b.h > 250 && b.w >= 380 && b.w <= 560 && b.x < bw * 0.3 && b.y + b.h > bh * 0.88) { if (!R.chat) R.chat = c; continue; }
+      if (bw > 600 && g && b.h > 250 && b.w >= 380 && b.w <= 560 && b.x < bw * 0.3 && b.y + b.h > bh * 0.88) { if (!R.chat) R.chat = c; continue; }
       if (g && b.h >= 56 && b.h <= 84 && b.w >= 110 && b.w <= 760 && b.y < bh * 0.5 && parseFloat(c.style.borderRadius) >= 30) { R.pills.push(c); continue; }
       if (touch && !g && b.y > bh * 0.82 && b.h >= 56 && b.h <= 84 && b.w >= 300 && c.children.length >= 2) { R.bar = c; continue; }
     }
@@ -347,7 +346,7 @@ const calm = from == null || from === N.bg; if (S.ready && S.ready[key]) S.ready
     ['ring', 'globe', 'name', 'clock', 'composer', 'handle', 'bar', 'chat', 'nav', 'tools'].forEach(r => { if (top(A[r], S.root) && top(B[r], N.root)) pairs.push([A[r], B[r], r]); });
     const talk = same && !turning && top(A.thread, S.root) && top(B.thread, N.root);
     if (talk) pairs.push([A.thread, B.thread, 'thread']);
-    { const a = [...S.root.children].find(c => c._fig), b = [...N.root.children].find(c => c._fig); if (a && b && touch) pairs.push([a, b, 'same']); }
+    { const a = [...S.root.children].find(c => c._fig), b = [...N.root.children].find(c => c._fig); if (a && b && touch && Math.abs(_px(a.style.height) - _px(b.style.height)) < 2) pairs.push([a, b, 'same']); }
     const usedA = new Set(pairs.map(p => p[0])), usedB = new Set(pairs.map(p => p[1])), bySig = new Map();
     [...S.root.children].forEach(x => { if (usedA.has(x)) return; const s = x._sig || _sig(x); if (!bySig.has(s)) bySig.set(s, []); bySig.get(s).push(x); });
     [...N.root.children].forEach(y => { if (usedB.has(y)) return; const l = bySig.get(y._sig || _sig(y)); if (l && l.length) { const x = l.shift(); pairs.push([x, y, 'same']); usedA.add(x); usedB.add(y); } });
@@ -526,7 +525,7 @@ const calm = from == null || from === N.bg; if (S.ready && S.ready[key]) S.ready
       });
     }));
   };
-  S.every = (fn, ms) => { S.ticks.push(repeat(ms, fn)); };
+  S.every = (fn, ms) => { let home; S.ticks.push(repeat(ms, () => { if (home === undefined) home = scr.closest('.slide'); if (home && !home.classList.contains('on')) return; fn(); })); };
   return S;
 }
 
