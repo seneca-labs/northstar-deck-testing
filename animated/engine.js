@@ -122,6 +122,8 @@ const FILMS = (() => {
     start: n => { const f = get(n); f.want = true; f.spots.forEach(s => { if (up(s)) { shut(s); play(s); } }); if (!f.url) load(n, true); }, stop: n => { const f = get(n); f.want = false; f.spots.forEach(rest); },
     // stopped where it is, and still on the page
     pause: n => { const f = get(n); f.want = false; f.manual = true; f.spots.forEach(s => { if (s.v && s.on) { s.v.pause(); s.on = false; s.held = true; } }); f.want = true; },
+    // and on again from there
+    go: n => { const f = get(n); f.want = true; f.spots.forEach(s => { if (s.v && s.held) { s.held = false; s.on = true; s.seen = DK.t; if (!DK.hold && !document.hidden) roll(s.v); } }); },
     time: n => { const v = one(n); return v ? v.currentTime : 0; }, moving: n => { const v = one(n); return !!(v && !v.paused && v.currentTime > 0.02); },
     hold: on => all.forEach(f => f.spots.forEach(s => { if (!s.on || !s.v) return; if (on) s.v.pause(); else roll(s.v); })),
     all };
@@ -207,12 +209,21 @@ function stage(scr, bw, bh, touch) {
     R.tools = R.nav ? R.pills.filter(p => p !== R.nav && Math.abs(box(p).y - box(R.nav).y) < 8).pop() || null : null;
     return R;
   }
+  // the ground is the flat color at the foot of the sky. every shadow lies on it at one height, and whatever stood too high to belong to it comes down with it
+  const GROUND = 988;
+  // nothing comes down onto what he's typing in: where the composer stands on its own under a column, that column stays where it was drawn
+  function settle(root, R) { const bar = R.composer && !(R.chat && R.chat.contains(R.composer)) && !(R.chat && box(R.chat).w && box(R.chat).x <= box(R.composer).x && box(R.chat).x + box(R.chat).w >= box(R.composer).x + box(R.composer).w && box(R.chat).y < box(R.composer).y - 60) ? box(R.composer) : null; const frame = new Set([R.ring, R.globe, R.name, R.composer, R.handle, R.chat, R.thread, ...R.pills].filter(Boolean)), kids = [...root.children], isSh = c => /blur\(/.test(c.style.filter) && !c.children.length && _px(c.style.height) <= 24 && _px(c.style.width) >= 120, B = new Map(kids.map(c => [c, box(c)]));
+    kids.filter(isSh).forEach(s => { const b = B.get(s), dy = GROUND - b.y; if (dy < 14 || dy > 190) return; if (bar && b.x < bar.x + bar.w + 24 && b.x + b.w > bar.x - 24) return; const col = kids.filter(c => { if (c === s || isSh(c) || frame.has(c)) return false; const q = B.get(c), over = Math.min(q.x + q.w, b.x + b.w) - Math.max(q.x, b.x); return q.w * q.h > 0 && q.y > 120 && q.y + q.h <= b.y + 10 && over >= 0.6 * Math.min(q.w, b.w); });
+      if (!col.length) return; [s, ...col].forEach(c => { c.style.top = _px(c.style.top) + dy + 'px'; B.set(c, box(c)); }); }); }
   function prepare(key) {
     const root = parseBoard(key), bg = root.style.backgroundImage; root.style.backgroundImage = 'none';
     if (S.dress) S.dress(key, root);
+    // a screen can be set before its slide is on. it is laid out for a moment, unseen, so it can still be measured
+    const off = []; for (let e = st; e && e !== document.body; e = e.parentElement) if (getComputedStyle(e).display === 'none') { off.push([e, e.style.display, e.style.visibility]); e.style.display = 'block'; e.style.visibility = 'hidden'; }
     meas.textContent = ''; meas.appendChild(root); hoist(root);
     [...root.children].forEach(c => { c._sig = _sig(c); });
-    const R = roles(root); if (R.thread) markRows(R.thread);
+    const R = roles(root); if (R.thread) markRows(R.thread); if (!(window.canon && window.canon(key, root, R, box)) && !touch) settle(root, R);
+    off.forEach(([e, d, v]) => { e.style.display = d; e.style.visibility = v; });
     return { root, bg, R };
   }
   // the work and its side cards float, slowly and together, over their shadows. the frame holds still
@@ -277,10 +288,11 @@ function stage(scr, bw, bh, touch) {
   S.circle = circle;
   const lit = on => { const r = S.R && S.R.ring; if (!r) return; if (on && r._c == null) r._c = r.style.outlineColor; r.style.transition = 'outline-color 380ms ' + EASE.soft; r.style.outlineColor = on ? '#FFFFFF' : r._c || ''; };
   // the line of words under way: each one gives way to the next
+  const shine = e => { e.classList.add('shine'); return e; };
   const words = (e, list, each) => { let i = 0; e.textContent = list[0]; if (list.length < 2) return; const stop = repeat(each, () => { if (++i >= list.length || !e.isConnected) return stop(); const a = e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: EASE.soft, fill: 'forwards' }); a.onfinish = () => { e.textContent = list[i]; a.cancel(); e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: EASE.soft }); }; }); };
-  S.work = async (w, what, ms) => { const l = S.R && S.R.thread, list = [].concat(what || 'thinking'), all = ms || 700 + list.length * 900; if (!l || asleep()) { await w(all); return null; }
+  S.work = async (w, what, ms) => { const l = S.R && S.R.thread, list = [].concat(what || 'thinking'), all = ms || 420 + list.length * 520; if (!l || asleep()) { await w(all); return null; }
     const row = el('div', 'work'); Object.assign(row.style, { display: 'flex', alignItems: 'center', gap: '10px', alignSelf: 'start', flexShrink: 0, height: '26px', paddingLeft: '4px' }); row._label = false;
-    const t = el('div', ''); Object.assign(t.style, { font: '500 15px/21px "Inter", system-ui, sans-serif', color: '#FFFFFF', opacity: 0.86, whiteSpace: 'nowrap' }); row.append(circle(20, all * PACE + 100), t);
+    const t = el('div', ''); Object.assign(t.style, { font: '500 15px/21px "Inter", system-ui, sans-serif', color: '#FFFFFF', opacity: 0.86, whiteSpace: 'nowrap' }); row.append(shine(t));
     addRows(l, f => { l.appendChild(row); f.push(row); }); words(t, list, all * PACE / list.length); lit(true); await w(all); lit(false); return row; };
   S.say = async (w, typed, think) => {
     const turn = S.queue.shift(); if (!turn) return; let row = null;
@@ -288,12 +300,13 @@ function stage(scr, bw, bh, touch) {
     playTurn(turn, row);
     await w(T.turn + 80);
   };
-  // something being made: its place holds, empty, at the size it will be, with north's circle completing in it, and then it comes up there
-  S.making = (els, what, o) => { o = o || {}; els = [].concat(els).filter(Boolean); if (!els.length || !S.root) return async () => {}; const B = els.map(box), x = Math.min(...B.map(b => b.x)), y = Math.min(...B.map(b => b.y)), X = Math.max(...B.map(b => b.x + b.w)), Y = Math.max(...B.map(b => b.y + b.h)), list = [].concat(what), all = o.ms || 900 + list.length * 1100;
-    els.forEach(e => { e.getAnimations().forEach(a => { if (!a.animationName) a.cancel(); }); e.style.visibility = 'hidden'; });
-    const n = el('div', 'making', S.root); Object.assign(n.style, { position: 'absolute', left: x + 'px', top: y + 'px', width: X - x + 'px', height: Y - y + 'px', borderRadius: (o.r || 28) + 'px', zIndex: 45, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '18px', backgroundColor: o.bare ? 'transparent' : '#FFFFFF1F' });
-    const t = el('div', ''); Object.assign(t.style, { font: '500 18px/24px "Inter", system-ui, sans-serif', color: '#FFFFFF', opacity: 0.9 }); n.append(circle(44, all * PACE + 100), t); words(t, list, all * PACE / list.length); arriveEl(n, 120, { ms: 600 }); lit(true);
-    return async w => { await w(all); lit(false); recedeEl(n, () => n.remove(), { ms: 420 }); await w(200); els.forEach((e, i) => { e.style.visibility = ''; arriveEl(e, i * (o.step == null ? 90 : o.step), { ms: o.up || 1000, ease: EASE.soft }); }); await w(o.after == null ? 700 : o.after); }; };
+  // something being made: it stands where it will be, soft and faint, and comes into focus as north works on it, with what is being done written under it
+  S.making = (els, what, o) => { o = o || {}; els = [].concat(els).filter(Boolean); if (!els.length || !S.root) return async () => {}; const B = els.map(box), x = Math.min(...B.map(b => b.x)), y = Math.min(...B.map(b => b.y)), X = Math.max(...B.map(b => b.x + b.w)), Y = Math.max(...B.map(b => b.y + b.h)), list = [].concat(what), all = o.ms || 500 + list.length * 550, soft = LITE ? 0 : 1;
+    els.forEach(e => { e.getAnimations().forEach(a => { if (!a.animationName) a.cancel(); }); e.style.visibility = ''; });
+    const base = els.map(e => { const f = getComputedStyle(e).filter; return f === 'none' ? '' : f + ' '; }), op = els.map(e => +getComputedStyle(e).opacity || 1), A = asleep() ? [] : els.map((e, i) => e.animate([{ opacity: 0, filter: base[i] + 'blur(' + 46 * soft + 'px) saturate(.35)' }, { opacity: 0.42 * op[i], filter: base[i] + 'blur(' + 34 * soft + 'px) saturate(.5)', offset: 0.22 }, { opacity: 0.62 * op[i], filter: base[i] + 'blur(' + 16 * soft + 'px) saturate(.75)', offset: 0.68 }, { opacity: op[i], filter: base[i] + 'blur(0px) saturate(1)' }], { duration: all * PACE + 500, easing: 'cubic-bezier(.4,0,.5,1)', fill: 'backwards' }));
+    const n = el('div', 'making', S.root); Object.assign(n.style, { position: 'absolute', left: x + 'px', top: (o.say != null ? o.say : Math.min(Y + 34, 1000)) + 'px', width: X - x + 'px', textAlign: 'center', zIndex: 45 });
+    const t = el('div', ''); Object.assign(t.style, { font: '600 19px/26px "Inter", system-ui, sans-serif', color: '#FFFFFF', display: 'inline-block' }); n.append(shine(t)); words(t, list, all * PACE / list.length); arriveEl(n, 120, { ms: 400 }); lit(true);
+    return async w => { await w(all); lit(false); recedeEl(n, () => n.remove(), { ms: 320 }); await w(o.after == null ? 700 : o.after); }; };
   S.drop = pat => { const l = S.R && S.R.thread; if (!l) return; const r = [...l.children].find(c => pat.test(c.textContent.trim())); if (r) addRows(l, () => r.remove()); };
 
   // ---- one board ----
@@ -442,12 +455,11 @@ const calm = from == null || from === N.bg; if (S.ready && S.ready[key]) S.ready
   // a press is a ripple on the thing that was pressed, and what it does begins while the ripple is still opening. on a white page
   // the ripple is dark, everywhere else it is white
   const inkOn = e => { for (let n = e; n && n !== scr.parentNode; n = n.parentNode) { const m = (getComputedStyle(n).backgroundColor.match(/[\d.]+/g) || []).map(Number); if (m.length && (m.length < 4 || m[3] > 0.5)) return m[0] * 0.3 + m[1] * 0.59 + m[2] * 0.11 > 200 ? '#1B242C' : '#FFFFFF'; } return '#FFFFFF'; };
-  // the cursor is a closed white circle. it comes up where it is about to press, presses, and goes. on a white page a soft edge keeps it seen
-  const dot = (p, e) => { const r = el('div', 'cur', st), go = (k, o) => r.animate(k, Object.assign({ fill: 'forwards', easing: EASE.soft }, o)); r.style.left = p[0] + 'px'; r.style.top = p[1] + 'px'; if (e && inkOn(e) !== '#FFFFFF') r.style.boxShadow = '0 1px 8px #1B242C66';
-    let at = p; const push = d => go([{ scale: 1 }, { scale: 0.74, offset: 0.45 }, { scale: 1 }], { duration: 340, delay: d || 0 }); go([{ opacity: 0 }, { opacity: 1 }], { duration: 160 }); push(130);
-    return { go: (q, ms) => { go([{ translate: (at[0] - p[0]) + 'px ' + (at[1] - p[1]) + 'px' }, { translate: (q[0] - p[0]) + 'px ' + (q[1] - p[1]) + 'px' }], { duration: ms, easing: EASE.water }); at = q; }, press: () => push(0), end: d => { go([{ opacity: 1 }, { opacity: 0 }], { duration: 280, delay: d || 0 }).onfinish = () => r.remove(); } }; };
-  const tap = (p, e) => { if (!p || asleep()) return; dot(p, e && e.nodeType ? e : S.root).end(560);
-    if (e && e.nodeType && e !== S.root) e.animate([{ opacity: getComputedStyle(e).opacity }, { opacity: 0.62, offset: 0.35 }, { opacity: getComputedStyle(e).opacity }], { duration: 260, easing: 'ease-out' }); };
+  // a press is one small soft disc, once, where it was pressed. nothing rings out from it and the thing pressed doesn't flicker
+  const rip = (p, on) => { const dark = on && inkOn(on) !== '#FFFFFF'; st.querySelectorAll('.ripple').forEach(r => r.remove()); const d = el('div', 'ripple', st); d.style.left = p[0] + 'px'; d.style.top = p[1] + 'px'; d.style.background = dark ? '#1B242C' : '#FFFFFF';
+    d.animate([{ opacity: 0, scale: 0.55 }, { opacity: dark ? 0.3 : 0.6, scale: 0.86, offset: 0.3 }, { opacity: 0, scale: 1 }], { duration: 560, easing: 'cubic-bezier(.3,.5,.3,1)' }).onfinish = () => d.remove(); };
+  S.ripple = p => rip(p, S.root);
+  const tap = (p, e) => { if (!p || asleep()) return; rip(p, e && e.nodeType ? e : S.root); };
   S.tap = t => tap(where(t), Array.isArray(t) ? null : t && t.nodeType ? t : S.find(t));
   S.press = async (w, target, opt) => {
     const p = where(target); if (!p) { console.warn('press: nothing called ' + String(target) + ' on ' + S.key); return; }
@@ -466,7 +478,7 @@ const calm = from == null || from === N.bg; if (S.ready && S.ready[key]) S.ready
   // the slide visits them. it is there and then it isn't, and only one is ever open. pick is a row of recent, or -1 for home
   S.drawer = async (w, rows, pick, key, opt) => {
     const g = S.R && S.R.globe; if (!g || S.drawn || asleep()) { await S.to(key, Object.assign({ space: true }, opt)); return; }
-    S.drawn = true; const at = S.center(g), cur = dot(at); await w(300);
+    S.drawn = true; rip(S.center(g), g); await w(300);
     const D = window.DRAWER, sky = ((S.bg || '').match(/linear-gradient\(.*\)/) || [''])[0].match(/rgba?\([^)]*\)|#[0-9a-f]{6}/gi) || [], hex = c => c[0] === '#' ? [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16)) : _rgb(c);
     const both = document.createElement('div'); both.innerHTML = D.html.replace('{recent}', () => rows.map(r => D.row.replace('{pic}', r[2]).replace('{what}', r[0]).replace('{where}', r[1])).join(''));
     const d = both.children[0], big = both.children[1]; d.classList.add('gdr');
@@ -474,22 +486,22 @@ const calm = from == null || from === N.bg; if (S.ready && S.ready[key]) S.ready
       // on the pale skies the ground is nearly white, and so is everything written on it, so it deepens toward the tool color until the last rows read
       const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }; while (1.05 / (lum(ground.map((v, i) => v * 0.7 + land[i] * 0.3)) + 0.05) < 3.3) ground = k++ < 20 ? land.map((v, i) => v + (tool[i] - v) * k / 20) : ground.map(v => v * 0.98); ground = ground.map(Math.round);
       if (top.join() !== '30,31,46') d.style.background = 'linear-gradient(in oklab, rgba(' + top + ',.84), rgba(' + tool + ',.76) 55%, rgba(' + ground + ',.7))'; }
-    const hl = d.querySelector('.hl'), y = pick < 0 ? 0 : 106 + pick * 62; hl.style.opacity = 0; hl.style.transform = 'translate(0px, ' + y + 'px)';
+    const hl = d.querySelector('.hl'), y = pick < 0 ? 0 : (D.first || 106) + pick * 62; hl.style.opacity = 0; hl.style.transform = 'translate(0px, ' + y + 'px)';
     over.appendChild(d); over.appendChild(big);
     focus(new Set([S.R.ring, g].filter(Boolean))); g.classList.add('dim', 'gone'); [d, big].forEach(e => { e._out = 360; arriveEl(e, 0, { ms: 420, ease: EASE.soft, plain: true }); });
-    await w(120); const to = [233, 204 + y + 34]; cur.go(to, 1300); await w(2100); cur.press(); hl.style.transition = 'opacity 200ms ' + EASE.soft; hl.style.opacity = 1; await w(460); cur.end();
+    await w(1500); rip([150, 204 + y + 34]); hl.style.transition = 'opacity 200ms ' + EASE.soft; hl.style.opacity = 1; await w(420);
     S.drawn = false; await S.to(key, Object.assign({ space: true, whole: true }, opt));
   };
   // keep going: the forward chevron is pressed and its pop-up unfolds from it, the one drawn on the what's next board,
   // in this screen's own tool colour. the picked row is what the screen turns into
-  const ICON = { cal: 'M5 6.5H19V19.5H5V6.5ZM5 10.5H19M9 4V8M15 4V8', star: 'M12 4.5L14.3 9.3L19.5 10L15.7 13.6L16.6 18.8L12 16.3L7.4 18.8L8.3 13.6L4.5 10L9.7 9.3L12 4.5Z', chair: 'M6.5 10.5V8C6.5 6.9 7.4 6 8.5 6H15.5C16.6 6 17.5 6.9 17.5 8V10.5M4 13C4 11.9 4.9 11 6 11C7.1 11 8 11.9 8 13V14.5H16V13C16 11.9 16.9 11 18 11C19.1 11 20 11.9 20 13V17.5H4V13ZM6.5 17.5V20', send: 'M5 12H19M13 6L19 12L13 18', sheet: 'M4.5 5.5H19.5V18.5H4.5V5.5ZM4.5 10H19.5M4.5 14.2H19.5M10 5.5V18.5', talk: 'M5 5.5H19C20.1 5.5 21 6.4 21 7.5V15C21 16.1 20.1 17 19 17H12L7.5 20.5V17H5C3.9 17 3 16.1 3 15V7.5C3 6.4 3.9 5.5 5 5.5Z' };
+  const ICON = { parts: 'M12 4L20 8.2L12 12.4L4 8.2L12 4ZM4.6 12.2L12 16.1L19.4 12.2M4.6 16L12 19.9L19.4 16', cut: 'M8.2 8L20 17.5M8.2 16L20 6.5M8.6 6.5A2.6 2.6 0 1 1 3.4 6.500A2.6 2.6 0 1 1 8.6 6.5M8.6 17.5A2.6 2.6 0 1 1 3.4 17.500A2.6 2.6 0 1 1 8.6 17.5', song: 'M9 17.5V6L19 4V15.5M9 17.5A2.5 2.5 0 1 1 4 17.500A2.5 2.5 0 1 1 9 17.5M19 15.5A2.5 2.5 0 1 1 14 15.500A2.5 2.5 0 1 1 19 15.5', cart: 'M3.5 4.5H6L8.2 15.5H18L20 7.5H6.8M9.5 19.4V19.5M16.8 19.4V19.5', cal: 'M5 6.5H19V19.5H5V6.5ZM5 10.5H19M9 4V8M15 4V8', star: 'M12 4.5L14.3 9.3L19.5 10L15.7 13.6L16.6 18.8L12 16.3L7.4 18.8L8.3 13.6L4.5 10L9.7 9.3L12 4.5Z', chair: 'M6.5 10.5V8C6.5 6.9 7.4 6 8.5 6H15.5C16.6 6 17.5 6.9 17.5 8V10.5M4 13C4 11.9 4.9 11 6 11C7.1 11 8 11.9 8 13V14.5H16V13C16 11.9 16.9 11 18 11C19.1 11 20 11.9 20 13V17.5H4V13ZM6.5 17.5V20', send: 'M5 12H19M13 6L19 12L13 18', sheet: 'M4.5 5.5H19.5V18.5H4.5V5.5ZM4.5 10H19.5M4.5 14.2H19.5M10 5.5V18.5', talk: 'M5 5.5H19C20.1 5.5 21 6.4 21 7.5V15C21 16.1 20.1 17 19 17H12L7.5 20.5V17H5C3.9 17 3 16.1 3 15V7.5C3 6.4 3.9 5.5 5 5.5Z' };
   S.keepGoing = async (w, rows, pick, key, opt) => {
     const nav = S.R && S.R.nav; if (!nav) { await S.to(key, opt); return; }
     const btn = nav.children[1], tool = toolRGB(), hex = '#' + tool.map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase(), lift = tint(tool, 0.27);
     const tplRoot = parseBoard('briefC'), tpl = [...tplRoot.children].find(c => /send the brief to amy/.test(c.textContent));
     let html = tpl.outerHTML.replace(/#4B607C/g, hex).replace(/#7E8894/g, lift);
     // over the job screens' white page the pop-up is nearly solid, so what it says never competes with the page behind it
-    if (/^j\d/.test(S.key)) html = html.replace(hex + '4D', hex + 'F5').replace(hex + 'CC', '#' + toolRGB().map(v => Math.round(v + (255 - v) * 0.1).toString(16).padStart(2, '0')).join(''));
+    if (/^[ij]\d/.test(S.key)) html = html.replace(hex + '4D', hex + 'F5').replace(hex + 'CC', '#' + toolRGB().map(v => Math.round(v + (255 - v) * 0.1).toString(16).padStart(2, '0')).join(''));
     const pop = parseHTML(html), track = pop.firstElementChild, rowEls = [...track.children];
     if (rows) {
       const plainRow = rowEls[1], lit = rowEls[2];
@@ -506,9 +518,11 @@ const calm = from == null || from === N.bg; if (S.ready && S.ready[key]) S.ready
     focus(new Set([S.R.ring, S.R.globe, S.R.name, S.R.composer, S.R.handle, ...S.R.pills].filter(Boolean)));
     pop.animate([{ clipPath: 'inset(0 0 100% 0 round 34px)' }, { clipPath: 'inset(0 0 0% 0 round 34px)' }], { duration: T.unfold, easing: EASE.water, fill: 'backwards' });
     pop.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T.focus, easing: EASE.soft, fill: 'backwards' });
-    await w(1150);
+    await w(opt && opt.read || 1150);
     on.style.backgroundColor = onBg; tap(S.center(on)); await w(240);
     pop.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T.leave, easing: EASE.soft, fill: 'forwards' }).onfinish = () => pop.remove();
+    // some next steps change the screen he's already on, so it only comes back into focus
+    if (opt && opt.stay) { [...S.root.children].forEach(c => c.classList.remove('dim')); btn.style.backgroundColor = 'transparent'; return; }
     await S.to(key, opt);
   };
 
