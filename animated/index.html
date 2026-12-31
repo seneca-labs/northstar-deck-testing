@@ -132,7 +132,7 @@ if (matchMedia('(pointer: coarse)').matches) document.querySelector('meta[name=v
 <script src="journey-data.js?v=1231f"></script>
 <script src="study-data.js?v=1230c"></script>
 <script src="dna-data.js?v=1231f"></script>
-<script src="photo-data.js?v=1231b"></script><script src="tokyo-data.js?v=1231f"></script><script src="tokyo-home.js?v=1231d"></script>
+<script src="photo-data.js?v=1231b"></script><script src="tokyo-data.js?v=1231g"></script><script src="tokyo-home.js?v=1231h"></script>
 <div id="wrap"><div id="skyT"></div><div id="skyB"></div><div id="sky"></div><canvas id="rain"></canvas><div id="fit"></div></div>
 <div id="count"></div>
 <div id="rev"><button id="recb" title="record a voice note for this slide (r)"><span class="dot"></span><span id="recl">voice note</span></button><span class="where" id="revw"></span><span class="said" id="revs"></span><input id="revt" placeholder="or type a note, enter to save"><button id="revc" style="display:none">copy notes</button></div>
@@ -142,11 +142,11 @@ const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cl
 const box = (e, x, y, w, h, r) => { Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); if (r != null) e.style.borderRadius = typeof r === 'number' ? r + 'px' : r; return e; };
 const HOSTED = /github\.io$/.test(location.hostname) || /[?&]hosted/.test(location.search);
 const STILL = /[?&]still/.test(location.search);
-const VER = '1231f';
+const VER = '1231h';
 const slides = [];
 </script>
 <script src="drawers/left.js?v=1224i"></script>
-<script src="canon.js?v=1231a"></script>
+<script src="canon.js?v=1231g"></script>
 <script src="engine.js?v=1231f"></script>
 <script>
 // ---- the hour each screen is in. the product slides go from morning to day to dusk to night, and the film is made in a green of its own
@@ -693,7 +693,7 @@ function productSlide(i) {
   return o;
 }
 // what the globe's drawer lists for each space: what was going on there, then the space and when
-const RING = { home: ['home', ''], music: ['laying keys on golden hour', ''], shacket: ['finding that shacket', ''], dog: ['cleaning up the beach video', ''], tokyo: ['walking through tokyo', ''], esp: ['ordering dinner in spanish', ''], polaris: ['annotating the home page', ''], piano: ['learning gymnop\u00e9die no. 1', ''], bookcase: ['pinning the loose shelf', ''], reunion: ['drawing the reunion shirt', ''],
+const RING = { home: ['home', ''], music: ['playing golden hour on the pads', ''], shacket: ['finding that shacket', ''], dog: ['cleaning up the beach video', ''], tokyo: ['walking through tokyo', ''], esp: ['ordering dinner in spanish', ''], polaris: ['annotating the home page', ''], piano: ['learning gymnop\u00e9die no. 1', ''], bookcase: ['pinning the loose shelf', ''], reunion: ['drawing the reunion shirt', ''],
   usm: ['assembling the haller', ''], jordan: ['cutting the jordan film', ''], feed: ['building the feed', ''] };
 const trail = (S, w, keys, to, opt) => S.drawer(w, keys.map(k => [RING[k][0], RING[k][1], 'drawers/r-' + k + '.jpg']), keys.indexOf(to), to, opt);
 
@@ -712,20 +712,39 @@ async function swipeUp(L, w, key) { await L.to(key, { space: true, quick: true }
   runner(o, async w => { const t = FILMS.time('wayin'); let k = 'in'; for (const [at, n] of WHEN) if (t >= at) k = n; S.onkey(k); await w(150); });
 }
 
-// 10 slide 5.1: moments. the strangers in the background of a video of the dog, and then a street in tokyo he can walk down before he goes
-{ const ESP = /[?&]esp/.test(location.search), MID = ESP ? 'esp' : 'shacket'; const o = productSlide(9); const S = o.S, K = ['dog', 'tokyo']; o.keys = ['home0', 'homeD', 'dog', 'tokyo'];
+// 10 slide 5.1: moments. a beat that moves from the piano roll to pads, a street in tokyo he can walk down before he goes, and the strangers in the background of a video of the dog
+{ const ESP = /[?&]esp/.test(location.search), MID = ESP ? 'esp' : 'shacket'; const o = productSlide(9); const S = o.S, K = ['music', 'tokyo', 'dog']; o.keys = ['home0', 'homeD', 'music', 'tokyo', 'dog'];
   caption(o, { home0: 'Google embeddings + Gemini 4 Neon organize his activity', homeD: 'Google embeddings + Gemini 4 Neon organize his activity', tokyo: 'MiniMax H3 films the walk + SAM 3 finds what he points at + Gemini 4 Neon writes the quiz', music: 'BS-RoFormer splits the recording + Gemini Embedding 2 finds the drums + Claude Sonnet 5.5 arranges it', shacket: 'SAM 3 finds what he highlights + a cloud browser checks the shops + Nano Banana 2.1 puts it on him', esp: 'a live voice model hears every syllable + a live video model gives luc\u00eda her face', dog: 'SAM 3 finds everything in the video + Runway Aleph 2.0 takes them out & fills in the beach' });
-  const BEAT = { hold: [/^keys come in later$/, /^keys come in at bar 17/, /^play it from bar 17$/, /^playing from 17/] };
   const all = n => [...S.root.querySelectorAll('[layer-name="' + n + '"]')];
-  // the beat before it plays: no keys yet, and the playhead waits at the first bar
-  const cue = () => { const [head, dot, roll] = [all('playhead')[0], all('playhead head')[0], all('playhead')[1]], clip = all('keys clip')[0]; if (head) head.style.left = '179px'; if (dot) dot.style.left = '174px'; if (roll) roll.style.opacity = 0; if (clip) clip.style.opacity = 0; };
-  const keysIn = () => { const clip = all('keys clip')[0]; if (!clip) return; clip.style.opacity = 1; if (!asleep()) clip.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }], { duration: 900, easing: EASE.water }); flash(topRow(clip)); };
-  const topRow = e => { while (e && e.parentNode && e.getAttribute('layer-name') !== 'keys') e = e.parentNode; return e; };
   // it plays: the playhead crosses the arrangement and the notes together, and the levels move with the beat
   const playBeat = () => { const [head, roll] = all('playhead'), dot = all('playhead head')[0], BAR = 900, len = 16 * BAR;
     if (head) { head.style.left = '478px'; loop(S, head, [{ transform: 'translateX(0px)' }, { transform: 'translateX(299px)' }], len); } if (dot) { dot.style.left = '473px'; loop(S, dot, [{ transform: 'translateX(0px)' }, { transform: 'translateX(299px)' }], len); }
     if (roll) { roll.style.opacity = 1; loop(S, roll, [{ left: '66.6%' }, { left: '99.4%', offset: 0.25 }, { left: '0%', offset: 0.2501 }, { left: '99.4%' }], len); }
     all('meter').filter(m => _px(m.style.width) === 4).forEach((m, i) => { m.style.transformOrigin = '50% 100%'; const q = [[1, .3, .72, .26, .94, .34, .6, .24], [.8, .5, .92, .42, .7, .46, 1, .5], [.6, .9, .52, .82, .66, 1, .56, .74], [.74, .6, 1, .56, .84, .5, .9, .62]][i % 4]; loop(S, m, [...q, q[0]].map(v => ({ transform: 'scaleY(' + v + ')', easing: 'ease-out' })), BAR * 2, { delay: -i * 70 }); }); };
+  // the bottom half of the beat is a piano roll or pads, and two buttons beside snap say which. the pads and the wave over them are the ones from the
+  // sampler on slide 18, at the size of this panel
+  const padsSet = () => { const card = all('piano roll card')[0], snap = all('snap \u00b7 on')[0], keys = all('keys disc')[0], pads = all('sampler \u00b7 on')[0]; if (!card || !snap || !keys || !pads) return;
+    const icon = (from, name, on) => { const b = document.createElement('div'), g = from.querySelector('svg').cloneNode(true); b.setAttribute('layer-name', name); b.style.cssText = 'align-items:center;border-radius:50%;box-sizing:border-box;display:flex;flex-shrink:0;height:34px;justify-content:center;width:34px;background-color:' + (on ? '#FFFFFF47' : '#FFFFFF00'); Object.assign(g.style, { width: '17px', height: '17px', opacity: on ? 1 : 0.75 }); g.querySelectorAll('[stroke]').forEach(e => e.setAttribute('stroke', '#FFFFFF')); b.appendChild(g); return b; };
+    const pick = document.createElement('div'); pick.setAttribute('layer-name', 'roll or pads'); pick.style.cssText = 'background-color:#E9E9EB1F;border-radius:999px;display:flex;flex-shrink:0;gap:2px;height:34px'; pick.append(icon(keys, 'show the roll', true), icon(pads, 'show the pads', false)); snap.after(pick);
+    // the wave, cut into eight, and sixteen pads
+    const COL = ['F4A6A2', 'BCB2FF', 'E8B27C', '97BEFF', 'D8BB6D', 'ABD5A0', 'F4A6A2', 'BCB2FF'], W = 720, CW = W / 8, WH = 92, el = (css, name) => { const e = document.createElement('div'); e.style.cssText = css; if (name) e.setAttribute('layer-name', name); return e; };
+    const box = el('height:266px;left:20px;opacity:0;position:absolute;top:46px;width:720px;visibility:hidden', 'the pads'), wave = el('background-color:#44576A47;border-radius:12px;height:' + WH + 'px;left:0;overflow:clip;position:absolute;top:0;width:720px', 'the wave'); let bars = '', seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let c = 0; c < 8; c++) { let d = ''; const peak = [30, 24, 32, 27, 31, 25, 33, 26][c]; for (let x = 4; x < CW - 2; x += 5) { const u = x / CW, a = Math.max(3, peak * Math.exp(-2.1 * u) * (0.72 + 0.4 * rnd()) + (rnd() > 0.9 ? 9 : 0)); d += 'M' + (c * CW + x) + ' ' + (54 - a).toFixed(1) + 'V' + (54 + a).toFixed(1); } bars += '<path d="' + d + '" fill="none" stroke="#' + COL[c] + '" stroke-width="3" stroke-linecap="round"/>'; }
+    wave.innerHTML = COL.map((k, c) => '<div layer-name="chop ' + (c + 1) + '" style="background-color:#' + k + '3D;height:100%;left:' + c * CW + 'px;opacity:0;position:absolute;top:0;width:' + CW + 'px"></div>').join('') + '<svg width="720" height="' + WH + '" viewBox="0 0 720 ' + WH + '" style="display:block;left:0;position:absolute;top:0">' + bars + '</svg>' + COL.map((k, c) => '<div style="align-items:center;background-color:#' + k + ';border-radius:0 0 6px 0;color:#44576A;display:flex;font:700 11px/14px Inter,system-ui;height:17px;justify-content:center;left:' + c * CW + 'px;position:absolute;top:0;width:19px">' + (c + 1) + '</div>').join('') + '<div layer-name="wave playhead" style="background-color:#FFFFFF;height:100%;left:0;position:absolute;top:0;width:2px"></div>';
+    box.appendChild(wave); const T = document.createElement('div'); T.innerHTML = BD.sampler.html;
+    ['pads 1 to 8', 'pads 9 to 16'].forEach((n, i) => { const row = T.querySelector('[layer-name="' + n + '"]').cloneNode(true); Object.assign(row.style, { position: 'absolute', left: 0, top: WH + 12 + i * 81 + 'px', width: '720px' }); [...row.children].forEach((q, k) => { q.setAttribute('layer-name', 'pad ' + (i * 8 + k + 1)); Object.assign(q.style, { height: '73px', alignItems: 'flex-end', padding: '0 9px 9px 12px', outline: '3px solid #FFFFFF00', outlineOffset: '-3px' }); q.querySelectorAll(':scope > svg').forEach(v => v.remove()); q.firstElementChild.style.alignSelf = 'flex-start'; q.firstElementChild.style.marginTop = '10px'; }); box.appendChild(row); });
+    card.appendChild(box); };
+  const toPads = async w => { const g = n => all(n)[0], roll = g('roll'), vel = g('velocity'), box = g('the pads'), head = g('header') && all('piano roll card')[0].firstElementChild, title = head && head.firstElementChild, chip = all('track chip \u00b7 melody')[0], a = g('show the roll'), b = g('show the pads'); if (!box) return;
+    const quiet = asleep(), fade = (e, v, ms) => { if (!e) return; e.style.transition = quiet ? 'none' : 'opacity ' + ms + 'ms ' + EASE.soft + ', background-color ' + ms + 'ms ' + EASE.soft; e.style.opacity = v; };
+    [[a, false], [b, true]].forEach(([e, on]) => { e.style.transition = quiet ? 'none' : 'background-color 260ms ' + EASE.soft; e.style.backgroundColor = on ? '#FFFFFF47' : '#FFFFFF00'; fade(e.firstElementChild, on ? 1 : 0.75, 260); });
+    // the roll leaves, and the pads come up where it was. nothing else on the screen moves
+    [roll, vel, title, chip].forEach(e => fade(e, 0, 300)); await w(280); title.textContent = 'pads'; [title, chip].forEach(e => fade(e, 1, 420)); [roll, vel].forEach(e => { e.style.visibility = 'hidden'; }); box.style.visibility = 'visible'; if (quiet) { box.style.opacity = 1; return; }
+    fade(box, 1, 460); box.animate([{ filter: 'blur(7px)' }, { filter: 'blur(0px)' }], { duration: 460, easing: EASE.soft });
+    // and they play: the line crosses the eight cuts, each one lights its pad as it's reached, and the drums answer from the row under it
+    const STEP = 450, LEN = STEP * 8, hits = (e, at) => { if (!e) return; const F = [{ filter: 'brightness(1)', outlineColor: '#FFFFFF00', offset: 0 }]; at.forEach(s => { const t = s / 8; if (t > 0) F.push({ filter: 'brightness(1)', outlineColor: '#FFFFFF00', offset: t - 0.0005 }); F.push({ filter: 'brightness(1.2)', outlineColor: '#FFFFFF', offset: t + (t ? 0 : 0.0005) }); F.push({ filter: 'brightness(1)', outlineColor: '#FFFFFF00', offset: Math.min(0.9995, t + 0.105) }); }); F.push({ filter: 'brightness(1)', outlineColor: '#FFFFFF00', offset: 1 }); loop(S, e, F, LEN); };
+    loop(S, g('wave playhead'), [{ transform: 'translateX(0px)' }, { transform: 'translateX(720px)' }], LEN);
+    for (let i = 0; i < 8; i++) { hits(g('pad ' + (i + 1)), [i]); const c = g('chop ' + (i + 1)), t = i / 8; if (c) loop(S, c, [{ opacity: 0, offset: 0 }, ...(i ? [{ opacity: 0, offset: t - 0.0005 }] : []), { opacity: 1, offset: t + 0.0005 }, { opacity: 1, offset: t + 0.1245 }, ...(i < 7 ? [{ opacity: 0, offset: t + 0.1255 }] : []), { opacity: 0, offset: 1 }], LEN); }
+    [[9, [0, 2.5, 4]], [11, [2, 6]], [12, [1, 3, 5, 7]], [14, [4.5]], [16, [6.5, 7.5]]].forEach(([n, at]) => hits(g('pad ' + n), at)); };
   // the photo he saved, before he asks about it: nothing found yet, and nothing on the right
   const wear = (e, on) => { if (!e) return; if (!on) { e.getAnimations().forEach(a => { if (!a.animationName) a.cancel(); }); e.style.visibility = 'hidden'; } else { e.style.visibility = ''; } };
   const before = () => { const g = n => named(S.root, n), r = { jacket: g('highlight, the jacket'), shoes: g('highlight, the shoes'), one: g('where to buy the jacket'), two: g('where to buy the shoes'), both: g('where to buy both'), sh: g('floor shadow, the jacket') }; Object.values(r).forEach(e => wear(e, false)); return r; };
@@ -772,7 +791,7 @@ async function swipeUp(L, w, key) { await L.to(key, { space: true, quick: true }
     await until(CLIP.play); face(true); await until(CLIP.over); face(false); await w(700); };
   // tokyo. the days left, the words he knows and how fast he wants it. then the street fills the screen, and he walks. he points at something, a
   // card asks what it is, he picks the word, and the walk goes on. the last one is at the counter, where he orders
-  const WALK = [['bike', 0.5, [440, 800]], ['cat', 3.2, [330, 822]], ['bowl', 8.55, [1010, 850]]], RIGHT = '#B4E0A6', PICKED = '#7389A6';
+  const WALK = [['bike', 0.5, [440, 800]], ['bowl', 5.867, [1010, 850]]], RIGHT = '#B4E0A6', PICKED = '#7389A6';
   const streetSet = () => { const m = FILMS.mount('tokyo', named(S.root, 'the walk')); m.f.manual = m.f.once = true; if (asleep()) return; const ring = named(S.root, 'the days'); if (ring) ring.style.strokeDasharray = '0 999'; const fly = named(S.root, 'the plane'); if (fly) fly.style.offsetDistance = '0%'; for (let i = 1; i < 4; i++) { const b = named(S.root, 'week ' + i); if (b) b.style.transform = 'scaleX(0)'; } };
   const walkIt = async w => { const n = k => named(S.root, k), quiet = asleep(), st = n('the street'), hand = n('pointer'); if (!st || !hand || quiet) return;
     const ease = (e, props, ms, curve) => { if (!e) return; e.style.transition = Object.keys(props).map(k => k.replace(/[A-Z]/g, c => '-' + c.toLowerCase()) + ' ' + ms + 'ms ' + (curve || EASE.soft)).join(', '); Object.assign(e.style, props); }, at = p => ({ left: (p[0] - 9) + 'px', top: (p[1] - 5) + 'px' });
@@ -790,11 +809,13 @@ async function swipeUp(L, w, key) { await L.to(key, { space: true, quick: true }
       ease(card, { opacity: 0 }, 340); ease(lit, { opacity: 0 }, 420); ease(hand, { opacity: 0 }, 240); from = [hit[0] - 40, hit[1] + 20]; await w(240); if (k !== 'bowl') FILMS.go('tokyo'); }
     await w(500); };
   runner(o, async w => {
-    let F = null; S.ready = { dog: () => { F = filmSet(); }, tokyo: streetSet };
+    let F = null; S.ready = { music: () => { padsSet(); playBeat(); }, tokyo: streetSet, dog: () => { F = filmSet(); } };
     await S.open('home0'); await w(1100); await swipeUp(S, w, 'homeD'); await w(1500);
     { const c = named(S.root, 'card \u00b7 now'); await S.press(w, [S.box(c).x + 540, S.box(c).y + 200]); if (!asleep()) c.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.12)' }], { duration: 300, fill: 'forwards' }); } await w(350);
-    await S.to('dog', { space: true }); await takeOut(w, F);
+    // the beat is already playing. one press turns the piano roll into pads, and it goes on playing on them
+    await S.to('music', { space: true }); await w(2100); { const b = all('show the pads')[0]; if (b) await S.press(w, b); } await toPads(w); await w(4300);
     await trail(S, w, K, 'tokyo'); await walkIt(w);
+    await trail(S, w, K, 'dog'); await takeOut(w, F);
     await trail(S, w, K, 'home0'); await w(300);
   });
 }

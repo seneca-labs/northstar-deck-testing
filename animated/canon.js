@@ -28,10 +28,11 @@
   const SIDE = { briefB: b => b.x < 560, edit: b => b.w < 400 };
   function desk(key, root, R, box) {
     const kids = () => [...root.children];
-    // the frame: 30 from every edge
-    if (R.globe) { const s = R.globe.tagName.toLowerCase() === 'svg' ? R.globe : R.globe.querySelector('svg'); draw(s, '0 0 30 30', GLOBE, 1.9, 30); Object.assign(R.globe.style, { left: '30px', top: '30px', opacity: 0.5 }); }
-    R.name = kids().find(c => Math.abs(px(c.style.left) - 120) < 3 && Math.abs(px(c.style.top) - 79) < 4) || R.name; if (R.name && px(R.name.style.left) < 130) Object.assign(R.name.style, { left: '72px', top: '34px', opacity: 0.5 });
-    if (R.ring) Object.assign(R.ring.style, { left: '1865px', top: '35px' });
+    // the globe and north stand a little way down from the corners, as they do in the film on slide 9
+    const [GX, GY] = [78, 75];
+    if (R.globe) { const s = R.globe.tagName.toLowerCase() === 'svg' ? R.globe : R.globe.querySelector('svg'); draw(s, '0 0 30 30', GLOBE, 1.9, 30); Object.assign(R.globe.style, { left: GX + 'px', top: GY + 'px', opacity: 0.5 }); }
+    R.name = kids().find(c => Math.abs(px(c.style.left) - 120) < 3 && Math.abs(px(c.style.top) - 79) < 4) || R.name; if (R.name && px(R.name.style.left) < 130) Object.assign(R.name.style, { left: GX + 42 + 'px', top: GY + 4 + 'px', opacity: 0.5 });
+    if (R.ring) Object.assign(R.ring.style, { left: 1895 - GX + 'px', top: GY + 5 + 'px' });
     if (/^home/.test(key)) kids().forEach(c => { if (px(c.style.top) === 977) c.style.top = '985px'; });
     // the chat, or the bar it rests as, stands in line with the globe
     const chat = R.chat && box(R.chat), bar = R.composer && box(R.composer);
