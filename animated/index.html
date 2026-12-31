@@ -121,6 +121,7 @@ if (matchMedia('(pointer: coarse)').matches) document.querySelector('meta[name=v
 <script src="slides-data.js?v=1224m"></script>
 <script src="boards-data.js?v=1224l"></script>
 <script src="day-data.js?v=1229a"></script>
+<script src="dna-data.js?v=1230c"></script>
 <script src="pics/s/list.js?v=1227a"></script>
 <script src="body-data.js?v=1224i"></script>
 <div id="wrap"><div id="skyT"></div><div id="skyB"></div><div id="sky"></div><canvas id="rain"></canvas><div id="fit"></div></div>
@@ -132,11 +133,11 @@ const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cl
 const box = (e, x, y, w, h, r) => { Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); if (r != null) e.style.borderRadius = typeof r === 'number' ? r + 'px' : r; return e; };
 const HOSTED = /github\.io$/.test(location.hostname) || /[?&]hosted/.test(location.search);
 const STILL = /[?&]still/.test(location.search);
-const VER = '1230b';
+const VER = '1230c';
 const slides = [];
 </script>
 <script src="drawers/left.js?v=1224i"></script>
-<script src="engine.js?v=1230b"></script>
+<script src="engine.js?v=1230c"></script>
 <script>
 // ---- the slides are the final deck's own code. each helper below finds a piece of a slide by its layer name ----
 const kit = i => parseHTML(SD[i].html);
@@ -540,27 +541,34 @@ async function internSearch(L, w) { await w(1500); await L.say(w, 'ok, what woul
     { hold: [/^every application is on the right/, /^where am i with everything$/, /^11 applications out/], skip: [/^lumen wants/, /^moved them to interviewing/, /^i sent one to greenhouse/, /^added it at the bottom/, /^mosaic wants/, /^fieldnote's final/] });
   await L.say(w, null, ['checking your mail', 'updating all 11']); await w(1700); await L.say(w, 'where am i with everything'); await w(300); await L.say(w, null, ['counting replies']); await w(1400);
   const a = rowOf(L, 'mosaic'), b = rowOf(L, 'lumen health'); await L.press(w, 'lumen health'); pickRow(a, b); flash(b); await w(1200); }
-// studying: north lights a part of the heart, he says its name out loud, and north answers him. the slide his professor taught it on comes up beside it
-const STUDYHOLD = [/^mitral valve$/, /^close, that one/, /^left ventricle$/, /^yes, it pumps/];
-function studySet(L) { L.set('s1', false, { hold: STUDYHOLD }); const n = k => named(L.root, k), bars = [...n('how far he is').children], voice = n('his voice'), lab = n('left ventricle'), line = n('line to the left ventricle'), card = n('her slide'), foot = card.nextElementSibling, count = [...n('say the part').querySelectorAll('div')].find(d => !d.children.length && /^\d+ of 14$/.test(d.textContent));
-  // until he gets there, her slide is the one for the part he named before this
-  const leaf = e => [...e.querySelectorAll('div')].filter(d => !d.children.length && d.textContent.trim().length > 2), T = leaf(card).filter(d => !/BIO 212/.test(d.textContent)), was = T.map(d => d.textContent), page = leaf(foot)[1]; ['The Left Atrium', 'Receives blood from the lungs', 'Opens into the left ventricle', 'Thinner wall than the ventricle below it, since it only pumps next door'].forEach((t, i) => { T[i].textContent = t; }); page.textContent = 'slide 30';
-  const next = () => { T.forEach((d, i) => { d.textContent = was[i]; }); page.textContent = 'slide 31'; };
-  bars[8].style.backgroundColor = '#FFFFFF33'; count.textContent = '8 of 14'; lab.style.opacity = 0; line.firstElementChild.style.opacity = 0; voice.children[0].style.opacity = 0;
-  return { bars, voice, lab, line, card, foot, count, next, open: [...n('parts not named yet').children] }; }
-async function study(L, w, Q) { const [said, rest] = Q.voice.children, fade = (e, a, b, ms) => { e.style.opacity = b; if (!asleep()) e.animate([{ opacity: a }, { opacity: b }], { duration: ms || 520, easing: EASE.soft }); };
-  // what lights up is the part north is asking about
-  const glow = e => asleep() ? { cancel() {} } : e.animate([{ strokeWidth: 2.2 }, { strokeWidth: 7 }, { strokeWidth: 2.2 }], { duration: 1100, iterations: Infinity, easing: 'ease-in-out' });
-  // his voice, as he says it
-  const speak = async (ms) => { said.style.opacity = 1; const a = asleep() ? null : said.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }], { duration: ms, easing: 'linear' }); fade(rest, 0, 1, 200); await w(ms + 240); };
-  await w(900); let g = glow(Q.open[3]); await w(1100); await speak(900); await L.say(w, null, false); await w(380); fade(said, 1, 0, 300); await L.say(w, null, false); g.cancel(); await w(1700);
-  const dot = Q.line.lastElementChild; g = glow(dot); await w(1100); await speak(1050); await L.say(w, null, false); g.cancel(); fade(Q.line.firstElementChild, 0, 1); fade(Q.lab, 0, 1); await w(260); Q.bars[8].style.transition = 'background-color 420ms'; Q.bars[8].style.backgroundColor = '#FFEFA8'; retext(Q.count, '9 of 14'); fade(Q.card, 1, 0, 260); fade(Q.foot, 1, 0, 260); await w(290); Q.next(); fade(Q.card, 0, 1, 600); fade(Q.foot, 0, 1, 600); await w(300); await L.say(w, null, false); await w(3200);
-  await L.press(w, 'next part'); fade(said, 1, 0, 300); g = glow(Q.open[2]); await w(2200); g.cancel(); }
+// studying: one strand of dna, and one card beside it. he touches a side of the ladder, then one rung, and the card for that rung comes up. he
+// goes inside, the strand stands up around him, and the card is now about the two letters. the strand is a film and everything else follows its clock
+const NOW = { film: 'dna', key: 'h0', end: 17.1 };
+function studySet(L) { L.set(NOW.key, false); const e = named(L.root, 'the model'); if (!e) return; const m = FILMS.mount(NOW.film, e); m.f.manual = m.f.once = true; }
+async function study(L, w) {
+  const at = window.STUDY.dna, edges = window.STUDY.edges, found = {}, one = n => found[n] || (found[n] = L.root.querySelector('[layer-name="' + n + '"]')), t = () => FILMS.time(NOW.film);
+  // where something is at a moment, between the moments that were measured
+  const between = (a, x) => { x = Math.min(a.length - 1.001, Math.max(0, x)); const i = Math.floor(x), f = x - i; return a[i].map((v, k) => v + (a[i + 1][k] - v) * f); }, pt = (n, s) => between(at[n], s * 10);
+  const fade = (e, on, ms) => { if (!e || e._on === on) return; e._on = on; e.style.transition = asleep() ? 'none' : 'opacity ' + (ms || 320) + 'ms ' + EASE.soft; e.style.opacity = on ? 1 : 0; };
+  const put = (n, x, y) => { const e = one(n); e.style.left = (x - e.offsetWidth / 2) + 'px'; e.style.top = (y - e.offsetHeight / 2) + 'px'; }, edge = (n, s, on) => { const e = one('edge ' + n), E = edges[n]; if (on || e._on) { const p = between(E.p, (s - E.t0) * 5); let d = 'M'; for (let i = 0; i < p.length; i += 2) d += (i ? 'L' : '') + p[i].toFixed(1) + ' ' + p[i + 1].toFixed(1); e.setAttribute('d', d + 'Z'); } fade(e, on, 280); };
+  const mix = (a, b, u) => { u = Math.min(1, Math.max(0, u)); u = u * u * (3 - 2 * u); return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; }, IN = L.center(one('go inside')), arrow = one('pointer'), rest = s => { const p = pt('pair', s); return [p[0] + 40, p[1] + 14]; };
+  const hand = s => s < 3.3 ? mix([1690, 930], pt('side', s), (s - 0.9) / 1.0) : s < 5.8 ? mix(pt('side', s), rest(s), (s - 3.3) / 0.55) : mix(rest(s), IN, (s - 5.8) / 0.9);
+  L.every(() => { const s = t(), h = hand(s), far = s < 7.2, near = s > 9.9; arrow.style.left = (h[0] - 6) + 'px'; arrow.style.top = (h[1] - 3) + 'px'; fade(arrow, s > 0.8 && s < 7.35, 220);
+    const a = pt('side', s), p = pt('pair', s), c = pt('C', s), g = pt('G', s);
+    put('chip side', a[0] - 8, a[1] + 74); fade(one('chip side'), s > 2.05 && s < 3.3, 240); put('chip pair', p[0] - 158, p[1] - 106); fade(one('chip pair'), s > 3.95 && far, 280); edge('pair', s, s > 3.9 && s < 7.45);
+    ['the card', 'card shadow'].forEach(n => fade(one(n), (s > 4.1 && far) || near, 360)); if (s > 8 && !one('page 1')._on) { one('page 1')._on = true; one('page 0').style.opacity = 0; one('page 1').style.opacity = 1; }
+    fade(one('strand shadow'), s < 7.5, 420); fade(one('tools far'), far, 260); fade(one('tools close'), near, 360);
+    put('on C', c[0] - 6, c[1] + 6); put('on G', g[0] - 34, g[1] + 8); fade(one('on C'), s > 9.8, 300); fade(one('on G'), s > 9.8, 300);
+    // the card goes through the two letters, one and then the other, and each lights up on the strand while it does
+    const C = s > 10.7 && s < 12.8, G = s > 13; edge('C', s, C); edge('G', s, G); put('chip C', c[0] + 6, c[1] - 134); put('chip G', g[0] + 13, g[1] - 176); fade(one('chip C'), C, 280); fade(one('chip G'), G, 280);
+    [['ring 1', C], ['ring 2', G]].forEach(([n, on]) => { const e = one(n); e.style.transition = 'color 280ms ' + EASE.soft; e.style.color = on ? '#FFEF9E' : '#FFFFFF'; }); fade(one('same width'), s > 14.4, 420); }, 16);
+  FILMS.start(NOW.film); const t0 = DK.t, until = async s => { while (t() < s && DK.t - t0 < 9000 + s * 1500) await w(30); };
+  await until(6.75); await L.press(w, IN, { hold: 160 }); await until(NOW.end); await w(700); }
 
 // 8 northstar is a space designed for the journey: the same day, the same four parts, answered, each on the screen it was on before. the
 // sky behind the slide is the sky of what he is using, so it goes from sunrise to night with him, and the deck stays at night from there
 { const o = slide(7), R = o.root;
-  o.keys = ['w1', 'w3', 'w4', 'd1', 'd2', 'd3', 's1', 'i1', 'i2', 'i3'];
+  o.keys = ['w1', 'w3', 'w4', 'd1', 'd2', 'd3', NOW.key, 'i1', 'i2', 'i3'];
   const LINES = ['the interface takes the shape of his workout.', 'lunch comes together without downloading a thing.', 'every model & tool he needs works in one place.', 'he finds it, tailors his resume, & sends it in one conversation.'], SPOT = ['phone', 'pad', 'lap', 'lap'], GROUND = ['#2C3A5080', '#1C3F6180', '#23283690', '#00000080'];
   const oldFilm = at(R, 138, 405), oldBar = wide(R, 400); if (oldFilm) oldFilm.remove(); if (oldBar) oldBar.remove();
   [2, 1, 0].forEach(i => [named(R, 'media \u00b7 mobile', i), named(R, 'phone outline', i), wide(R, 298, i)].forEach(e => e && e.remove()));
@@ -568,9 +576,9 @@ async function study(L, w, Q) { const [said, rest] = Q.voice.children, fade = (e
   // each device is a rim of glass around its screen, with a little of the sky between them
   const device = (a, r, rim, gap, bw, bh, ground) => { const p = el('div', 'abs', R); box(p, a.x, a.y, a.w, a.h); const s = el('div', 'abs floor', R); box(s, a.x + 7, 907, a.w - 14, 14); s.style.background = ground; const g = floatUp(o, [p], s, AMP.device), l = el('div', 'abs outline', p); box(l, 0, 0, a.w, a.h, r); l.style.borderWidth = rim + 'px'; const m = el('div', 'abs', p), q = rim + gap; box(m, q, q, a.w - 2 * q, a.h - 2 * q, r - q); g.shadow = s; g.S = live(m, bw, bh, true); return g; };
   const ph = device(DAYAT.phone, 41, 7, 5, 440, 956, GROUND[0]), pad = device(DAYAT.pad, 31, 8, 6, 1366, 1024, GROUND[1]), lap = dayLaptop(o, R, GROUND[2]), P = ph.S, M = pad.S, L = live(lap.media, 1920, 1080); lap.shadow.style.transition = 'background-color 900ms ' + EASE.soft;
-  const skyIn = k => (BD[k].html.match(/background-image:\s*(linear-gradient\([^;"]*\))/) || [])[1] || o.sky, SKYS = [skyIn('w1'), skyIn('d1'), skyIn('s1'), skyIn('i1')];
+  const skyIn = k => (BD[k].html.match(/background-image:\s*(linear-gradient\([^;"]*\))/) || [])[1] || o.sky, SKYS = [skyIn('w1'), skyIn('d1'), skyIn(NOW.key), skyIn('i1')];
   const skyTo = i => { o.sky = SKYS[i]; if (i > 1) lap.shadow.style.backgroundColor = GROUND[i]; if (slides[cur] === o) setSky(o); };
-  o.films.push('pan');
+  o.films.push('pan', NOW.film);
   // north counts with him: the drawing lifts at the pace a curl is done, and the number turns over at the top of each one
   const RISE = [0, .16, .33, .47, .64, .75, .88, .96, .99, .99, 1, .99, .92, .83, .70, .59, .48, .37, .28, .13, .0, .0, 0];
   let from = 0; const curl = () => { const T = ((DK.t - from) / 1000 * 5) % (RISE.length - 1), i = Math.min(RISE.length - 2, Math.max(0, Math.floor(T))), f = Math.min(1, T - i), a = RISE[Math.max(0, i - 1)], b = RISE[i], c = RISE[i + 1], d = RISE[Math.min(RISE.length - 1, i + 2)]; return Math.min(1, Math.max(0, b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))))); };
@@ -579,7 +587,6 @@ async function study(L, w, Q) { const [said, rest] = Q.voice.children, fade = (e
     const put = () => { num.textContent = n; ring.style.transition = 'stroke-dasharray 700ms ' + EASE.water; ring.setAttribute('stroke-dasharray', Math.max(0.01, C * n / 12) + ' ' + C); }; put(); from = DK.t;
     P.every(() => { const u = curl(); if (u > 0.96 && !top) { top = true; if (n < 12) { n++; put(); } } else if (u < 0.3) top = false; }, 33); together(P); };
   const together = S => S.every(() => { const f = figOf(S); if (f) f._lift(curl()); }, LITE ? 40 : 16);
-  let Q = null;
   const SHOW = [
     // the workout: he picks what to do instead, the drawing shows what it works, and then the phone counts for him
     { up: [ph, ph.shadow], hold: 1500, set() { P.set('w1'); swapLook(rowOf(P, 'targets different muscles'), rowOf(P, 'targets chest')); },
@@ -591,8 +598,8 @@ async function study(L, w, Q) { const [said, rest] = Q.voice.children, fade = (e
       async run(w) { await w(1800); await M.press(w, 'garlic chicken & spinach rice'); swapLook(rowOf(M, 'spinach omelette'), rowOf(M, 'garlic chicken & spinach rice')); await w(1500); await M.press(w, [1256, 290]); await M.to('d2', { quick: true });
         await w(2300); await M.press(w, 'buy both'); { const b = M.find('buy both'); lift(b.parentNode); retext(b, 'ordering'); await w(1500); retext(b, 'ordered'); } tickOff(M, 'chicken, 1 lb', 'spinach, rice, onion'); await w(500); tickOff(M, 'garlic', 'spinach, rice, onion'); await w(1900);
         await M.press(w, [200, 942]); await M.to('d3', { quick: true }); M.tick('3:45', -1); M.tick('6:10', -1); await w(6500); } },
-    // studying, on the laptop, out loud
-    { up: [lap, lap.shadow], hold: 400, set() { Q = studySet(L); }, async run(w) { await study(L, w, Q); } },
+    // studying, on the laptop: a strand of dna he can go inside of
+    { up: [lap, lap.shadow], hold: 700, set() { studySet(L); }, async run(w) { await study(L, w); } },
     // and at night, the internship
     { up: [lap, lap.shadow], hold: 1800, set() { L.set('i1', false, { hold: [/^ok, what would you change$/, /^lead with the heart project/] }); }, async run(w) { await internSearch(L, w); } }];
   const ALL = [ph, ph.shadow, pad, pad.shadow, lap, lap.shadow, ...D.parts.flat()], upOf = i => [...SHOW[i].up, ...D.parts[i]];
