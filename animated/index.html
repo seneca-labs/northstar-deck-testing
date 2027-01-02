@@ -142,12 +142,12 @@ const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cl
 const box = (e, x, y, w, h, r) => { Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); if (r != null) e.style.borderRadius = typeof r === 'number' ? r + 'px' : r; return e; };
 const HOSTED = /github\.io$/.test(location.hostname) || /[?&]hosted/.test(location.search);
 const STILL = /[?&]still/.test(location.search);
-const VER = '1231h';
+const VER = '1231i';
 const slides = [];
 </script>
 <script src="drawers/left.js?v=1224i"></script>
 <script src="canon.js?v=1231g"></script>
-<script src="engine.js?v=1231f"></script>
+<script src="engine.js?v=1231i"></script>
 <script>
 // ---- the hour each screen is in. the product slides go from morning to day to dusk to night, and the film is made in a green of its own
 { const LG = 'linear-gradient(in oklab 180deg, ', DAY = LG + '#2C6CB2 0%, #4F8DCB 24%, #85B7E3 42%, #B9D8F0 53%, #CBE0EF 59%, #AEC8DD 68%, #8BA9C3 79%, #7A9AB7 100%)';
@@ -820,8 +820,8 @@ async function swipeUp(L, w, key) { await L.to(key, { space: true, quick: true }
   });
 }
 
-// 11 slide 5.2: one moment leads into the next. the brief, then what the brief needs, ordered
-{ const o = productSlide(10); const S = o.S; o.keys = ['briefB', 'buy'];
+// 11 slide 5.2: one moment leads into the next. the brief, the shoe off its page as a 3d model, then what ten pairs of it are made of, ordered
+{ const o = productSlide(10); const S = o.S; o.keys = ['briefB', 'briefD', 'buy'];
   // what north says once it's ordered, in the same words and type as the rest of this conversation
   { const last = /(<div style="[^"]*">)(it\u2019s \$212 with shipping[^<]*<\/div>)<\/div>/; BD.buy.html = BD.buy.html.replace(last, (m, open, line) => open + line + '</div><div layer-name="exchange" style="box-sizing:border-box;display:flex;flex-direction:column;flex-shrink:0;gap:14px">' + open + 'ordered from all four. it lands at amy\u2019s on thursday, and she starts friday.</div></div>'); }
   // each piece carries the logo of the store it comes from, across from how many he's getting. the one he's changing has its name under its picture
@@ -829,9 +829,15 @@ async function swipeUp(L, w, key) { await L.to(key, { space: true, quick: true }
   BD.buy.html = BD.buy.html.replace(/<div layer-name="store"[^>]*>([^<]*)<\/div>/g, (m, name) => { const s = STORES[name]; return s ? '<svg layer-name="logo" role="img" aria-label="' + name + '" width="' + s.w + '" height="' + s.h + '" viewBox="0 0 ' + s.w + ' ' + s.h + '" style="display:block;left:16px;position:absolute;top:15px">' + s.svg + '</svg>' : m; });
   { const i = BD.buy.html.indexOf('layer-name="the shelf"'), j = BD.buy.html.indexOf('your cart', i); BD.buy.html = BD.buy.html.slice(0, i) + BD.buy.html.slice(i, j).replace(/top:36px;width:222px/g, 'top:54px;width:222px').replace(/top:168px">/g, 'top:187px">') + BD.buy.html.slice(j); }
   [['top:50px;width:222px"><div layer-name="the knit" style="', 'top:32px;width:222px"><div layer-name="the knit" style="scale:0.86;'], ['top:14px">recycled knit<', 'top:139px">recycled knit<'], ['right:16px;top:14px">$3.40<', 'right:16px;top:139px">$3.40<']].forEach(([a, b]) => { BD.buy.html = BD.buy.html.replace(a, b); });
-  caption(o, { briefB: 'Claude Sonnet 5.5 writes the brief + GPT Image 2.5 draws the shoe', buy: 'a cloud browser shops four suppliers + Gemini Embedding 2 matches materials + a virtual card stops at $250' });
+  caption(o, { briefB: 'Claude Sonnet 5.5 writes the brief + GPT Image 2.5 draws the shoe', briefD: 'Hunyuan3D turns the drawing into a model + Blender cleans & lights it', buy: 'a cloud browser shops four suppliers + Gemini Embedding 2 matches materials + a virtual card stops at $250' });
+  // the two small lights over the parts come up after the panel they belong to
+  { const t = document.createElement('div'); t.innerHTML = BD.briefD.html; const l = t.querySelector('[layer-name="slot \u00b7 lights"]'); if (l) { l.parentNode.appendChild(l); BD.briefD.html = t.innerHTML; } }
+  // the shoe in 3d. its measures are off until he asks for them, and then the lines draw themselves around it
+  const drawn = () => [...S.root.children].filter(c => /^pill/.test(c.getAttribute('layer-name') || '') || (c.tagName.toLowerCase() === 'svg' && +c.getAttribute('width') === 648));
+  const measure = (on, now) => { const t = S.find('measures'), sw = t && t.nextElementSibling, k = sw && sw.firstElementChild; if (!k) return; [sw, k].forEach(e => { e.style.transition = now ? 'none' : 'background-color 200ms, translate 200ms ' + EASE.water; }); sw.style.backgroundColor = on ? '#ABD5A0' : '#FFFFFF2E'; k.style.translate = on ? '0 0' : '-16px 0';
+    drawn().forEach((e, i) => { if (now) { e.getAnimations().forEach(a => { if (!a.animationName) a.cancel(); }); e.style.visibility = 'hidden'; return; } e.style.visibility = ''; if (asleep()) return; if (e.tagName.toLowerCase() === 'svg') e.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }], { duration: 620, easing: EASE.water }); else arriveEl(e, 220 + i * 70, { ms: 300 }); }); };
   // the cart starts as small as what is in it. each thing that goes in makes room for itself, so there is never an empty place waiting
-  let C = null;
+  let C = null, was = null;
   const cart = () => { const g = n => named(S.root, n), box = g('the cart'), list = g('what is in it'), kids = [...box.children], i = kids.indexOf(list), rows = [...list.children], line = g('divider'), ship = kids[kids.indexOf(line) + 1], slip = named(box, 'the card, sliding out'), total = named(box, 'total'), pitch = (S.box(rows[1]).y - S.box(rows[0]).y), T = e => _px(e.style.top);
     C = { box, list, rows, line, ship, slip, total, pitch, at: { box: T(box), h: _px(box.style.height), line: T(line), ship: T(ship), slip: T(slip), total: T(total), sh: _px(slip.style.height) }, sum: S.find('$212'), count: S.find('6 things'), vis: slip.firstElementChild };
     size(0, false, false, true); rows.forEach(r => { r.style.opacity = 0; }); ship.style.opacity = line.style.opacity = 0; if (C.sum) C.sum.textContent = '$0'; if (C.count) C.count.textContent = 'empty'; };
@@ -844,15 +850,19 @@ async function swipeUp(L, w, key) { await L.to(key, { space: true, quick: true }
     C.rows.forEach((r, i) => soft(r, D * far((i + 0.75) / 7.4), 800)); soft(C.line, D * far(0.9), 800); soft(C.ship, D * far(0.93), 800); await w(2900); C.sum.textContent = '$212'; C.count.textContent = '6 things'; [C.sum, C.count, C.go].forEach(e => soft(e, 0, 900)); };
   runner(o, async w => {
     S.ready = { buy: () => { cart(); C.go = S.find('place the order'); C.go = C.go && C.go.parentNode; [C.sum, C.count, C.go].forEach(e => { if (e) e.style.opacity = 0; }); } };
-    await S.open('briefB'); { const st = S.find('in review') || S.find('in sampling'); if (st) st.textContent = 'in review'; } await w(3600);
-    // he goes on to what comes next, and picks ordering what the shoe is made of
-    await S.keepGoing(w, [['send', 'send the brief to amy'], ['sheet', 'open the fit and size run'], ['cart', 'order the materials for ten pairs']], 2, 'buy', { hold: [/^ok, keep it under/, /^it.s \$212/, /^ordered/], skip: [/^what does one pair cost/, /^is there a cheaper knit/, /^add boxes too/, /^can it get there by friday/] });
+    await S.open('briefB'); { const again = S.find('materials ordered'), st = again || S.find('in review') || S.find('in sampling'); if (again && was) { again.style.color = was.ink; was.chip.style.backgroundColor = was.bg; } if (st) st.textContent = 'in review'; } await w(3200);
+    // he goes on to what comes next, and picks the shoe in 3d. it comes off the page as a model, floating over the floor
+    S.veil = () => [named(S.root, 'model \u00b7 slip-on'), named(S.root, 'floor shadow \u00b7 the shoe')]; await S.keepGoing(w, null, 2, 'briefD'); measure(false, true);
+    { const shoe = named(S.root, 'model \u00b7 slip-on'), sh = named(S.root, 'floor shadow \u00b7 the shoe'); await S.making([shoe], ['turning your drawing into a model', 'cleaning the mesh', 'lighting it'], { bare: true, ms: 3000 })(w); if (sh) { sh.style.visibility = ''; arriveEl(sh, 0, { ms: 900 }); } } await w(900);
+    await S.press(w, 'measures'); measure(true); await w(2600);
+    // and on again from the model, to what ten pairs of it are made of
+    await S.keepGoing(w, [['send', 'send the model to amy'], ['cube', 'see it from every side'], ['cart', 'order the materials for ten pairs']], 2, 'buy', { hold: [/^ok, keep it under/, /^it.s \$212/, /^ordered/], skip: [/^what does one pair cost/, /^is there a cheaper knit/, /^add boxes too/, /^can it get there by friday/] });
     await w(700); await fill(w); await w(1700);
     // a limit, and a card that has it. the cart opens for it
     await S.say(w, 'ok, keep it under $250'); await w(200); await S.say(w, null, ['making a card with a limit']); size(6, true, true); [C.box, C.slip, C.total, C.line, C.ship].forEach(e => { if (!asleep()) e.style.transition = 'top 1100ms ' + EASE.water + ', height 1100ms ' + EASE.water; }); if (C.vis && !asleep()) C.vis.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1000, delay: 260, easing: EASE.soft, fill: 'backwards' }); await w(2600);
     // he orders it, and goes back to the brief, which knows
     await S.press(w, 'place the order'); { const done = S.find('place the order'); if (done) { retext(done, 'ordering'); await w(1300); retext(done, 'order placed'); } } await S.say(w, null, false); await w(2200);
-    await S.press(w, S.R.nav ? S.R.nav.children[0] : [1326, 141]); S.ready.briefB = () => { const st = S.find('in review'); if (!st) return; st.textContent = 'materials ordered'; st.style.color = '#1F5A35'; const p = st.style.backgroundColor ? st : st.parentNode; p.style.backgroundColor = '#D9EFDD'; }; await S.to('briefB'); await w(3400); S.ready.briefB = null;
+    await S.press(w, S.R.nav ? S.R.nav.children[0] : [1326, 141]); S.ready.briefB = () => { const st = S.find('in review'); if (!st) return; const p = st.style.backgroundColor ? st : st.parentNode; was = { ink: st.style.color, chip: p, bg: p.style.backgroundColor }; st.textContent = 'materials ordered'; st.style.color = '#1F5A35'; p.style.backgroundColor = '#D9EFDD'; }; await S.to('briefB'); await w(2600); S.ready.briefB = null;
   });
 }
 
