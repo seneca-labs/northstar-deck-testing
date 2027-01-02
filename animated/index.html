@@ -48,6 +48,8 @@ if (matchMedia('(pointer: coarse)').matches) document.querySelector('meta[name=v
   .floor { background: #00000080; border-radius: 50%; filter: blur(9.33px); }
   /* a live board inside a device */
   .stage { position: absolute; transform-origin: 0 0; overflow: hidden; pointer-events: none; user-select: none; -webkit-user-select: none; }
+  /* no answer ends on a line with one word on it */
+  .stage .host { text-wrap: pretty; }
   .stage .sky, .stage .skyl, .stage .host, .stage .over, .stage .meas { position: absolute; inset: 0; }
   .stage .meas { visibility: hidden; }
   /* what opens over a screen is above every piece of it, and a ripple is above that */
@@ -120,9 +122,9 @@ if (matchMedia('(pointer: coarse)').matches) document.querySelector('meta[name=v
 </style>
 </head>
 <body>
-<script src="slides-data.js?v=1224m"></script>
-<script src="boards-data.js?v=1231f"></script>
-<script src="day-data.js?v=1231f"></script>
+<script src="slides-data.js?v=0102a"></script>
+<script src="boards-data.js?v=0102a"></script>
+<script src="day-data.js?v=0102a"></script>
 <script src="pics/s/list.js?v=1227a"></script>
 <script src="body-data.js?v=1224i"></script>
 <script src="stores-data.js?v=1230p"></script>
@@ -131,7 +133,7 @@ if (matchMedia('(pointer: coarse)').matches) document.querySelector('meta[name=v
 <script src="homes-data.js?v=1231d"></script>
 <script src="journey-data.js?v=1231f"></script>
 <script src="study-data.js?v=1230c"></script>
-<script src="dna-data.js?v=1231f"></script>
+<script src="dna-data.js?v=0102a"></script>
 <script src="photo-data.js?v=1231b"></script><script src="tokyo-data.js?v=1231g"></script><script src="tokyo-home.js?v=1231h"></script>
 <div id="wrap"><div id="skyT"></div><div id="skyB"></div><div id="sky"></div><canvas id="rain"></canvas><div id="fit"></div></div>
 <div id="count"></div>
@@ -142,7 +144,7 @@ const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cl
 const box = (e, x, y, w, h, r) => { Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); if (r != null) e.style.borderRadius = typeof r === 'number' ? r + 'px' : r; return e; };
 const HOSTED = /github\.io$/.test(location.hostname) || /[?&]hosted/.test(location.search);
 const STILL = /[?&]still/.test(location.search);
-const VER = '1231i';
+const VER = '0102a';
 const slides = [];
 </script>
 <script src="drawers/left.js?v=1224i"></script>
@@ -447,7 +449,7 @@ function oldDesk(D, C) { C = C || JOBS;
   (D.hands = D.hands || []).push(cur); const setup = () => { D.hands.forEach(c => { c.style.visibility = c === cur ? '' : 'hidden'; }); D.set(C.key); const r = D.root; z = 10; [...r.children].forEach(c => { c.classList.remove('bf', 'bs'); c.getAnimations().forEach(a => a.cancel()); });
     [['menu bar', 900], ['dock', 901]].forEach(([n, q]) => { const e = exact(n); if (e) e.style.zIndex = q; });
     WIN.forEach(([n]) => { exact(n).style.visibility = 'hidden'; }); FILES.slice(1).forEach(([n, i]) => { exact(n, i).style.visibility = 'hidden'; });
-    D.bells = [exact('notification', 0), exact('notification', 1)]; D.bells.forEach(b => { b.style.zIndex = 950; b.style.visibility = 'hidden'; });
+    D.bells = [exact('notification', 0), exact('notification', 1)]; D.bells.forEach(b => { b.style.zIndex = 950; b.style.visibility = 'hidden'; b.style.backgroundColor = '#F5F5F7'; });
     D.badges = [...r.querySelectorAll('[layer-name="badge"]')].map((b, i) => { const t = b.firstElementChild, n = [9, 3, 6, 1, 2][i % 5]; b.style.width = 'auto'; b.style.minWidth = '22px'; b.style.padding = '0 7px'; t.textContent = n; return { b, t, n }; }); };
   let said = 0, turn = 0;
   // a new message lands on top and pushes the last one down
@@ -457,7 +459,7 @@ function oldDesk(D, C) { C = C || JOBS;
   const rect = e => D.box(e), dock = n => { const e = exact('dock') && [...exact('dock').children].find(c => c.getAttribute('layer-name') === n); if (!e) return [960, 1030]; const b = rect(e); return [b.x + b.w / 2, b.y + b.h / 2]; };
   // looking for one thing on this desktop: a search that finds it everywhere, and nothing that says which one is right
   const FIND = C.find;
-  const hunt = async (w, [q, n, rows, pick, win, title]) => { const f = el('div', 'abs', D.root); Object.assign(f.style, { left: '560px', top: '196px', width: '800px', zIndex: 940, borderRadius: '26px', background: '#F4F5F7F5', boxShadow: '0 40px 90px #00000059, 0 0 0 1px #00000014', font: '500 22px/28px "Inter", system-ui, sans-serif', color: '#1A1C1F', overflow: 'hidden' });
+  const hunt = async (w, [q, n, rows, pick, win, title]) => { const f = el('div', 'abs', D.root); Object.assign(f.style, { left: '560px', top: '196px', width: '800px', zIndex: 940, borderRadius: '26px', background: '#F4F5F7', boxShadow: '0 40px 90px #00000059, 0 0 0 1px #00000014', font: '500 22px/28px "Inter", system-ui, sans-serif', color: '#1A1C1F', overflow: 'hidden' });
     f.innerHTML = '<div style="display:flex;align-items:center;gap:18px;height:84px;padding:0 28px"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#6B6F76" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><div class="q" style="font-size:30px;line-height:38px"></div><div class="n" style="margin-left:auto;color:#7A7F87;font-size:20px"></div></div><div class="l" style="border-top:1px solid #0000001A;padding:10px;display:none"></div>'; pop(f);
     const Q = f.querySelector('.q'), L2 = f.querySelector('.l'); await w(450); for (const c of q) { Q.textContent += c; await w(52 + Math.random() * 46); } await w(700); f.querySelector('.n').textContent = n; L2.style.display = '';
     const items = rows.map(([a, b], i) => { const e = el('div', '', L2); Object.assign(e.style, { display: 'flex', justifyContent: 'space-between', alignItems: 'center', height: '62px', padding: '0 20px', borderRadius: '14px', background: i ? '' : '#DDE3EB' }); const x = el('div', '', e), y = el('div', '', e); x.textContent = a; y.textContent = b; y.style.color = '#7A7F87'; y.style.fontSize = '19px'; if (!asleep()) e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: i * 90, fill: 'backwards' }); return e; }); await w(1300);
@@ -573,16 +575,20 @@ async function jobSearch(L, w) { await w(2400);
   await L.keepGoing(w, [['send', 'send it to lumen'], ['sheet', 'see every application'], ['talk', 'practice the interview']], 1, 'j2', { skip: [/^lumen moved me/, /^moved them to interviewing/, /^i sent one to greenhouse/, /^added it at the bottom/, /^mosaic wants/, /^fieldnote's final/, /^where am i with everything$/, /^11 applications out/] });
   await w(2200); const a = rowOf(L, 'mosaic'), b = rowOf(L, 'lumen health'); await L.press(w, 'lumen health'); pickRow(a, b); flash(b); await w(1600); }
 // accepting the changes settles them into the page: what was struck goes, what was added turns to plain ink, and the notes check off
+// what was struck is gone: its bullet goes with it, the lines under it close up, and the word before it doesn't keep a comma for nothing
+const struckOut = (e, page) => { let q = e; while (q.parentNode !== page && q.parentNode.textContent.trim().replace(/^\u25cf/, '').trim() === e.textContent.trim()) q = q.parentNode;
+  if (q === e) { const b = e.previousElementSibling, last = b && ![...e.parentNode.childNodes].slice([...e.parentNode.childNodes].indexOf(e) + 1).some(n => n.textContent.trim()); if (last && /,\s*$/.test(b.textContent)) b.textContent = b.textContent.replace(/,\s*$/, ''); e.style.display = 'none'; return; }
+  const H = q.offsetHeight, gap = parseFloat(getComputedStyle(q.parentNode).rowGap) || 0, done = () => { q.style.display = 'none'; }; if (asleep()) return done(); q.style.overflow = 'clip'; q.animate([{ height: H + 'px', marginBottom: '0px' }, { height: '0px', marginBottom: -gap + 'px' }], { duration: 300, easing: EASE.soft, fill: 'forwards' }).onfinish = done; };
 async function acceptEach(L, w) { const page = topPiece(L, L.find(/^Avery James$/)); if (!page) return; const green = e => { const c = getComputedStyle(e), m = (c.color.match(/[\d.]+/g) || []).map(Number); return /underline/.test(c.textDecorationLine) && m[1] > m[0] + 20 && m[1] > m[2]; }, red = e => /line-through/.test(getComputedStyle(e).textDecorationLine), marks = [...page.querySelectorAll('*')].filter(e => !e.querySelector('*') && (green(e) || red(e)));
   // which marks on the page belong to which note, by what they say
   const OF = [/built a labeled|made a model/i, /^people$|^patients$/i, /echo scans|guitar/i, /most recently/i], notes = [/^lead with the heart project$/, /^2 . say patients/, /^3 . trim the skills/, /^4 . name the work/];
   for (let i = 0; i < 4; i++) { const n = L.find(notes[i]); if (!n) continue; let c = n; while (c.parentNode && !(_px(getComputedStyle(c).borderRadius) >= 20 && c.getBoundingClientRect().height / L.k > 60) && c.parentNode !== L.root) c = c.parentNode; const b = L.box(c); await L.press(w, i ? [b.x + 30, b.y + 28] : [b.x + 250, b.y + 34], { hold: 120 });
-    marks.filter(e => OF[i].test(e.textContent.trim())).forEach(e => { if (red(e)) { e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, fill: 'forwards' }).onfinish = () => { let q = e; while (q.parentNode !== page && q.parentNode.textContent.trim().replace(/^\u25cf/, '').trim() === e.textContent.trim()) q = q.parentNode; q.style.display = 'none'; }; } else { e.style.transition = 'color 420ms, background-color 420ms'; e.style.color = '#1B1B1B'; e.style.textDecoration = 'none'; const bg = e.parentNode; bg.style.transition = 'background-color 420ms'; if (/227, 242, 232|185, 221|171, 213/.test(getComputedStyle(bg).backgroundColor)) bg.style.backgroundColor = 'transparent'; const bb = bg.parentNode; if (/227, 242, 232/.test(getComputedStyle(bb).backgroundColor)) { bb.style.transition = 'background-color 420ms'; bb.style.backgroundColor = 'transparent'; } } });
+    marks.filter(e => OF[i].test(e.textContent.trim())).forEach(e => { if (red(e)) { e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, fill: 'forwards' }).onfinish = () => struckOut(e, page); } else { e.style.transition = 'color 420ms, background-color 420ms'; e.style.color = '#1B1B1B'; e.style.textDecoration = 'none'; const bg = e.parentNode; bg.style.transition = 'background-color 420ms'; if (/227, 242, 232|185, 221|171, 213/.test(getComputedStyle(bg).backgroundColor)) bg.style.backgroundColor = 'transparent'; const bb = bg.parentNode; if (/227, 242, 232/.test(getComputedStyle(bb).backgroundColor)) { bb.style.transition = 'background-color 420ms'; bb.style.backgroundColor = 'transparent'; } } });
     c.style.transition = 'opacity 380ms ' + EASE.soft; c.style.opacity = 0.34; retext(L.find(/changes? from north$|changes? left$/), 3 - i ? (3 - i) + (3 - i > 1 ? ' changes left' : ' change left') : '0 changes left'); await w(460); }
   retext(L.find('0 changes left'), 'all 4 changes are in'); retext(L.find('accept all'), 'accepted'); }
 async function acceptAll(L, w) { const r = L.root, page = topPiece(L, L.find(/^Avery James$/)); if (!page) return;
-  [...page.querySelectorAll('*')].forEach(e => { if (e.children.length && !/underline|line-through/.test(e.style.textDecoration + e.style.textDecorationLine)) { if (/^rgba?\(171, 213|^rgba?\(185, 221/.test(e.style.backgroundColor)) { e.style.transition = 'background-color 420ms'; e.style.backgroundColor = 'transparent'; } return; }
-    const cs = getComputedStyle(e), d = cs.textDecorationLine, m = (cs.color.match(/[\d.]+/g) || []).map(Number); if (/line-through/.test(d)) { e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 520, fill: 'forwards' }).onfinish = () => { e.style.display = 'none'; }; } else if (/underline/.test(d) && m[1] > m[0] + 20 && m[1] > m[2]) { e.style.transition = 'color 420ms, background-color 420ms'; e.style.color = '#1B1B1B'; e.style.textDecoration = 'none'; e.style.backgroundColor = 'transparent'; } });
+  [...page.querySelectorAll('*')].forEach(e => { if (e.children.length && !/underline|line-through/.test(e.style.textDecoration + e.style.textDecorationLine)) { if (/^rgba?\(171, 213|^rgba?\(185, 221|^rgba?\(227, 242/.test(e.style.backgroundColor)) { e.style.transition = 'background-color 420ms'; e.style.backgroundColor = 'transparent'; } return; }
+    const cs = getComputedStyle(e), d = cs.textDecorationLine, m = (cs.color.match(/[\d.]+/g) || []).map(Number); if (/line-through/.test(d)) { e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 520, fill: 'forwards' }).onfinish = () => struckOut(e, page); } else if (/underline/.test(d) && m[1] > m[0] + 20 && m[1] > m[2]) { e.style.transition = 'color 420ms, background-color 420ms'; e.style.color = '#1B1B1B'; e.style.textDecoration = 'none'; e.style.backgroundColor = 'transparent'; } });
   const notes = [L.find(/^lead with the (consent flow|heart project)$/), L.find(/^2 . say patients/), L.find(/^3 . trim the skills/), L.find(/^4 . name the work/)];
   notes.forEach((n, i) => { if (!n) return; let c = n; while (c.parentNode && !(_px(getComputedStyle(c).borderRadius) >= 20 && c.getBoundingClientRect().height / L.k > 60)) { if (c.parentNode === r) break; c = c.parentNode; } if (c && c !== r) { c.style.transition = 'opacity 320ms ' + (i * 70) + 'ms ' + EASE.soft; c.style.opacity = 0.32; } });
   retext(L.find('4 changes from north'), 'all 4 changes are in'); retext(L.find('accept all'), 'accepted'); await w(200); }
@@ -601,7 +607,10 @@ async function tailored(L, w, quick) {
   await L.keepGoing(w, [['send', 'send it to lumen'], ['sheet', 'see every application'], ['talk', 'practice the interview']], 1, 'i2' + (quick || ''), { hold: [/^seventeen are out/], skip: [/^show me all my applications/, /tidewater/, /^not yet/, /^how many did i/, /^thirteen/, /riverkeep/, /^tuesday at 2/, /mosaic/, /^an answer by/, /^remind me/, /^it.s on friday/] });
   await w(300); await L.say(w, null, false); await w(900);
   // and he goes down the sheet to the one he just sent
-  { const rows = named(L.root, 'the rows'), k = rows && [...rows.children].slice(1), top = rowOf(L, 'mosaic'), mine = rowOf(L, 'lumen health'); if (rows) { const D = 372; k.forEach(e => { e.style.transition = 'translate 2600ms cubic-bezier(.45,0,.25,1), opacity 500ms'; e.style.translate = '0 -' + D + 'px'; }); const head = rows.children[0]; head.style.position = 'relative'; head.style.zIndex = 5; k.forEach((e, i) => { if (i * 62 < D - 40) after(300 + i * 340, () => { e.style.opacity = 0; }); }); await w(3200); if (mine && mine !== top) { pickRow(top, mine); flash(mine); } } } await w(2600); }
+  { const rows = named(L.root, 'the rows'), k = rows && [...rows.children].slice(1), top = rowOf(L, 'mosaic'), mine = rowOf(L, 'lumen health'); if (rows) { const D = 372;
+      // the rows go up under the column titles and are cut there, so a row is never read through a title
+      const body = document.createElement('div'); Object.assign(body.style, { display: 'flex', flexDirection: 'column', overflow: 'clip', flex: '0 0 auto' }); rows.appendChild(body); k.forEach(e => body.appendChild(e));
+      k.forEach(e => { e.style.transition = 'translate 2600ms cubic-bezier(.45,0,.25,1), opacity 500ms'; e.style.translate = '0 -' + D + 'px'; }); const head = rows.children[0]; head.style.position = 'relative'; head.style.zIndex = 5; k.forEach((e, i) => { if (i * 62 < D - 40) after(300 + i * 340, () => { e.style.opacity = 0; }); }); await w(3200); if (mine && mine !== top) { pickRow(top, mine); flash(mine); } } } await w(2600); }
 // studying: he starts inside a strand of dna, at one rung, with its card beside it. the card goes through the two letters, he presses next, and the
 // strand pulls back until he can see all of it. the card stays where it is and only what's on it changes. the strand is a film, and everything else
 // follows its clock
@@ -852,7 +861,7 @@ async function swipeUp(L, w, key) { await L.to(key, { space: true, quick: true }
     S.ready = { buy: () => { cart(); C.go = S.find('place the order'); C.go = C.go && C.go.parentNode; [C.sum, C.count, C.go].forEach(e => { if (e) e.style.opacity = 0; }); } };
     await S.open('briefB'); { const again = S.find('materials ordered'), st = again || S.find('in review') || S.find('in sampling'); if (again && was) { again.style.color = was.ink; was.chip.style.backgroundColor = was.bg; } if (st) st.textContent = 'in review'; } await w(3200);
     // he goes on to what comes next, and picks the shoe in 3d. it comes off the page as a model, floating over the floor
-    S.veil = () => [named(S.root, 'model \u00b7 slip-on'), named(S.root, 'floor shadow \u00b7 the shoe')]; await S.keepGoing(w, null, 2, 'briefD'); measure(false, true);
+    S.ready.briefD = () => measure(false, true); S.veil = () => [named(S.root, 'model \u00b7 slip-on'), named(S.root, 'floor shadow \u00b7 the shoe')]; await S.keepGoing(w, null, 2, 'briefD');
     { const shoe = named(S.root, 'model \u00b7 slip-on'), sh = named(S.root, 'floor shadow \u00b7 the shoe'); await S.making([shoe], ['turning your drawing into a model', 'cleaning the mesh', 'lighting it'], { bare: true, ms: 3000 })(w); if (sh) { sh.style.visibility = ''; arriveEl(sh, 0, { ms: 900 }); } } await w(900);
     await S.press(w, 'measures'); measure(true); await w(2600);
     // and on again from the model, to what ten pairs of it are made of
